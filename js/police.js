@@ -102,7 +102,7 @@ const Police = {
       if (c.driver === 'cop') {
         this.driveCop(c, dt, p);
         c.shootCd -= dt;
-        const d = c.pos.distanceTo(p);
+        const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z, Game.player.jz || 0);
         if (this.wanted >= 2 && d < 220 && c.shootCd <= 0 && Math.abs(c.forwardSpd()) < 320) {
           c.shootCd = 1.6;
           Game.copShoot(c, p);
@@ -118,8 +118,9 @@ const Police = {
 
     if (!Game.player.car && !Game.player.deadState && this.wanted >= 1) {
       let onFootThreat = false;
-      for (const c of this.list) if (!c.dead && c.pos.distanceTo(p) < 42 && Math.abs(c.forwardSpd()) < 60) onFootThreat = true;
-      for (const f of this.foots) if (!f.dead && f.pos.distanceTo(p) < 34) onFootThreat = true;
+      const jz = Game.player.jz || 0;
+      for (const c of this.list) if (!c.dead && Math.hypot(c.pos.x - p.x, c.pos.z - p.z, jz) < 42 && Math.abs(c.forwardSpd()) < 60) onFootThreat = true;
+      for (const f of this.foots) if (!f.dead && Math.hypot(f.pos.x - p.x, f.pos.z - p.z, jz) < 34) onFootThreat = true;
       if (onFootThreat) {
         this.bustT += dt;
         if (this.bustT > 1.6) Game.busted();

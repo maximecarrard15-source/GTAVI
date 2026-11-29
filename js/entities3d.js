@@ -546,9 +546,11 @@ class Player {
 }
 
 class Plane {
-  constructor(i) {
-    const ap = WORLD.AIRPORT;
-    this.livery = [0xe0533f, 0x2f9fdb, 0xf2b134][i % 3];
+  constructor(i, police) {
+    this.police = !!police;
+    const ap = this.police ? WORLD.AIRPORT2 : WORLD.AIRPORT;
+    this.ap = ap;
+    this.livery = this.police ? 0x1c3f8f : [0xe0533f, 0x2f9fdb, 0xf2b134][i % 3];
     this.pos = new THREE.Vector3(ap.rwA.x, 0, ap.rwA.z);
     this.angle = Math.atan2(ap.rwB.z - ap.rwA.z, ap.rwB.x - ap.rwA.x);
     this.speed = 0;
@@ -557,13 +559,14 @@ class Plane {
     this.prevX = this.pos.x;
     this.prevZ = this.pos.z;
     this.phase = 'wait';
-    this.phaseT = 4 + i * 7;
+    this.phaseT = this.police ? 3 + i * 2.5 : 4 + i * 7;
     this.turnT = 0;
     this.manual = false;
     this.bank = 0;
+    this.shootT = 0;
     this.group = new THREE.Group();
     this.group.rotation.order = 'YXZ';
-    const body = new THREE.MeshPhongMaterial({ color: 0xf2f4f6, shininess: 110, specular: 0xbbccdd });
+    const body = new THREE.MeshPhongMaterial({ color: 0xffffff, map: makeFuselageTexture(0xf2f4f6, this.livery, this.police), shininess: 110, specular: 0xbbccdd });
     const acc = new THREE.MeshPhongMaterial({ color: this.livery, shininess: 90 });
     const dark = new THREE.MeshPhongMaterial({ color: 0x22262b, shininess: 60 });
     const glass = new THREE.MeshPhongMaterial({ color: 0x20303e, shininess: 160, specular: 0x99ccee });
@@ -602,6 +605,19 @@ class Plane {
     const fin = new THREE.Mesh(new THREE.BoxGeometry(15, 24, 2.6), acc);
     fin.position.set(-39, 41, 0);
     this.group.add(fin);
+    const logoC = document.createElement('canvas'); logoC.width = 64; logoC.height = 64;
+    const lg = logoC.getContext('2d');
+    lg.fillStyle = this.police ? '#10265c' : '#ffffff';
+    lg.fillRect(0, 0, 64, 64);
+    lg.fillStyle = this.police ? '#ffd23f' : '#' + this.livery.toString(16).padStart(6, '0');
+    lg.beginPath(); lg.arc(32, 32, 18, 0, 7); lg.fill();
+    lg.fillStyle = this.police ? '#10265c' : '#ffffff';
+    lg.beginPath(); lg.arc(32, 32, 9, 0, 7); lg.fill();
+    const logo1 = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: texOf(logoC) }));
+    logo1.position.set(-39.5, 44, 1.6);
+    this.group.add(logo1);
+    const logo2 = logo1.clone(); logo2.position.z = -1.6; logo2.rotation.y = Math.PI;
+    this.group.add(logo2);
     const stab = new THREE.Mesh(new THREE.BoxGeometry(10, 2, 38), body);
     stab.position.set(-40, 30, 0);
     this.group.add(stab);
@@ -652,7 +668,7 @@ class Plane {
   }
 
   update(dt) {
-    const ap = WORLD.AIRPORT;
+    const ap = this.ap;
     this.prevX = this.pos.x;
     this.prevZ = this.pos.z;
     let targetPitch = 0;
@@ -661,7 +677,7 @@ class Plane {
     } else if (this.phase === 'wait') {
       this.speed = 0;
       this.phaseT -= dt;
-      if (this.phaseT <= 0) this.phase = 'takeoff';
+      if (this.phaseT <= 0 && (!this.police || Police.wanted >= 2)) this.phase = 'takeoff';
     } else if (this.phase === 'takeoff') {
       this.speed = Math.min(310, this.speed + 95 * dt);
       this.move(dt);
@@ -671,7 +687,33 @@ class Plane {
       this.y = Math.min(560, this.y + 160 * dt);
       this.move(dt);
       targetPitch = 0.3;
-      if (this.y >= 560) this.phase = 'out';
+      if (this.y >= 560) this.phase = this.police ? 'pursuit' : 'out';
+    } else if (this.phase === 'pursuit') {
+      const pp = Game.playerPos();
+      const pdx = pp.x - this.pos.x, pdz = pp.z - this.pos.z;
+      const d = Math.hypot(pdx, pdz) || 1;
+      const want = Math.atan2(pdz, pdx);
+      let da = want - this.angle;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      this.angle += da * Math.min(1, dt * 1.4);
+      this.speed = d > 650 ? 470 : d < 260 ? 280 : 420;
+      const pj = Game.player.jz || 0;
+      const wantY = Math.max(260, Math.min(700, pj + 120));
+      this.y += Math.max(-170, Math.min(170, wantY - this.y)) * dt;
+      this.move(dt);
+      targetPitch = wantY - this.y > 5 ? 0.12 : wantY - this.y < -5 ? -0.1 : 0;
+      this.shootT -= dt;
+      if (d < 560 && this.shootT <= 0 && !Game.player.deadState && Game.state === 'playing') {
+        this.shootT = Math.max(0.5, 1.35 - Police.wanted * 0.12);
+        const py = Math.min(this.y, Math.max(18, pj + 20));
+        const sp2 = (Math.random() - 0.5) * 0.3;
+        const cs = Math.cos(sp2), sn = Math.sin(sp2);
+        const ux = pdx / d, uz = pdz / d;
+        const ndx = ux * cs - uz * sn, ndz = ux * sn + uz * cs;
+        Game.shoot(new THREE.Vector3(this.pos.x + Math.cos(this.angle) * 34, 0, this.pos.z + Math.sin(this.angle) * 34), new THREE.Vector3(ndx, 0, ndz), true, 2.5 + Police.wanted, 'minigun', py);
+      }
+      if (Police.wanted < 2) this.phase = 'back';
     } else if (this.phase === 'out') {
       this.speed = 450;
       const want = Math.atan2(700 - this.pos.z, 700 - this.pos.x);
@@ -719,7 +761,7 @@ class Plane {
       this.speed = Math.max(0, this.speed - 130 * dt);
       this.move(dt);
       const c = Math.cos(this.angle), s = Math.sin(this.angle);
-      const t = Math.max(0, Math.min(rwLenSafe(), (this.pos.x - ap.rwB.x) * c + (this.pos.z - ap.rwB.z) * s));
+      const t = Math.max(0, Math.min(rwLenSafe(ap), (this.pos.x - ap.rwB.x) * c + (this.pos.z - ap.rwB.z) * s));
       this.pos.x = ap.rwB.x + c * t;
       this.pos.z = ap.rwB.z + s * t;
       if (this.speed <= 4) { this.speed = 0; this.phase = 'taxi'; }
@@ -733,7 +775,7 @@ class Plane {
       this.turnT += dt * 1.5;
       if (this.turnT >= Math.PI) { this.angle = this.baseAngle; this.phase = 'wait'; this.phaseT = 7; }
     }
-    if (this.phase === 'climb' || this.phase === 'out' || this.phase === 'turn' || this.phase === 'back' || this.phase === 'descend') {
+    if (this.phase === 'climb' || this.phase === 'out' || this.phase === 'turn' || this.phase === 'back' || this.phase === 'descend' || this.phase === 'pursuit') {
       if (this.pos.x < 250 || this.pos.z < 250 || this.pos.x > WORLD.W - 200 || this.pos.z > WORLD.H - 100) {
         this.pos.x = Math.max(250, Math.min(WORLD.W - 200, this.pos.x));
         this.pos.z = Math.max(250, Math.min(WORLD.H - 100, this.pos.z));
@@ -748,6 +790,7 @@ class Plane {
     const onGround = this.y < 2;
     for (const g2 of this.gear) g2.visible = onGround;
     this.beacon.visible = Math.floor(performance.now() / 450) % 2 === 0;
+    if (this.police) this.beacon.material.color.setHex(Math.floor(performance.now() / 300) % 2 ? 0xff2222 : 0x2255ff);
   }
 
   manualUpdate(dt) {
@@ -784,12 +827,11 @@ class Plane {
   }
 
   get baseAngle() {
-    const ap = WORLD.AIRPORT;
+    const ap = this.ap;
     return Math.atan2(ap.rwB.z - ap.rwA.z, ap.rwB.x - ap.rwA.x);
   }
 }
 
-function rwLenSafe() {
-  const ap = WORLD.AIRPORT;
+function rwLenSafe(ap) {
   return Math.hypot(ap.rwB.x - ap.rwA.x, ap.rwB.z - ap.rwA.z);
 }

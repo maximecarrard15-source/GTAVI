@@ -3,7 +3,8 @@ const WORLD = {
   Xs: [150, 600, 1050, 1500, 1950, 2400, 2850, 3300, 3750, 4200, 4650, 5100],
   Ys: [150, 600, 1050, 1500, 1950, 2400, 2850, 3300, 3750, 4200, 4650, 5100],
   SAND_X: 5210, WATER_X: 5350, CITY_X_MAX: 5100,
-  AIRPORT: { x0: 5470, x1: 6150, z0: 4640, z1: 5450, bridgeZ: 5150, rwA: { x: 6110, z: 5410 }, rwB: { x: 5510, z: 4810 } }
+  AIRPORT: { x0: 5470, x1: 6150, z0: 4640, z1: 5450, bridgeZ: 5150, rwA: { x: 6110, z: 5410 }, rwB: { x: 5510, z: 4810 } },
+  AIRPORT2: { x0: 5470, x1: 6150, z0: 400, z1: 1200, bridgeZ: 800, rwA: { x: 6110, z: 1160 }, rwB: { x: 5510, z: 560 } }
 };
 
 function aniso(t) {
@@ -253,6 +254,64 @@ function makeRunwayTexture() {
   g.font = 'bold 54px Arial';
   g.save(); g.translate(58, 420); g.rotate(-Math.PI / 2); g.fillText('09', 0, 0); g.restore();
   return texOf(c);
+}
+
+function makeFuselageTexture(bodyHex, stripeHex, police) {
+  const c = noiseCanvas(256, 1024, '#ffffff', 900);
+  const g = c.getContext('2d');
+  g.fillStyle = '#' + bodyHex.toString(16).padStart(6, '0');
+  g.fillRect(0, 0, 256, 1024);
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0,' + (0.02 + Math.random() * 0.05) : '255,255,255,' + (0.03 + Math.random() * 0.05)) + ')';
+    g.fillRect(Math.random() * 256, Math.random() * 1024, 2 + Math.random() * 4, 2 + Math.random() * 4);
+  }
+  const stripe = '#' + stripeHex.toString(16).padStart(6, '0');
+  const bands = [0, 128];
+  for (const bx of bands) {
+    g.fillStyle = stripe;
+    if (bx === 0) { g.fillRect(230, 620, 26, 26); g.fillRect(0, 620, 26, 26); }
+    else g.fillRect(bx - 13, 620, 26, 26);
+  }
+  for (const bx of bands) {
+    const wx = bx === 0 ? 250 : bx - 6;
+    for (let y = 120; y < 600; y += 26) {
+      g.fillStyle = 'rgba(20,30,42,0.92)';
+      g.fillRect(wx, y, 12, 16);
+      g.fillStyle = 'rgba(150,190,220,0.55)';
+      g.fillRect(wx + 2, y + 2, 4, 5);
+    }
+  }
+  for (const bx of bands) {
+    const dx = bx === 0 ? 246 : bx - 10;
+    g.strokeStyle = 'rgba(40,48,58,0.7)'; g.lineWidth = 2;
+    g.strokeRect(dx, 700, 18, 54);
+    g.strokeRect(dx, 810, 18, 54);
+    g.beginPath(); g.arc(dx + 9, 730, 2, 0, 7); g.stroke();
+  }
+  for (let y = 60; y < 1024; y += 130) {
+    g.strokeStyle = 'rgba(0,0,0,0.1)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke();
+  }
+  for (let x = 0; x < 256; x += 64) {
+    g.strokeStyle = 'rgba(0,0,0,0.07)';
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1024); g.stroke();
+  }
+  g.fillStyle = 'rgba(25,32,40,0.85)';
+  g.fillRect(0, 0, 256, 46);
+  g.fillStyle = 'rgba(120,170,210,0.35)';
+  g.fillRect(0, 30, 256, 10);
+  if (police) {
+    g.fillStyle = '#10265c';
+    g.fillRect(0, 660, 256, 60);
+    g.fillStyle = '#ffd23f';
+    g.font = 'bold 44px Arial'; g.textAlign = 'center';
+    g.fillText('POLICE', 128, 706);
+    g.fillStyle = '#e8edf2';
+    g.fillRect(0, 660, 256, 5);
+  }
+  const tex = texOf(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
 }
 
 function tileTexture(base, dotCount, lineColor, tile) {
@@ -587,12 +646,12 @@ const City = {
     this.buildLamps();
     this.buildDetails();
     this.buildInteriors();
-    this.buildAirport();
+    this.buildAirport(WORLD.AIRPORT, false);
+    this.buildAirport(WORLD.AIRPORT2, true);
   },
 
-  buildAirport() {
-    const ap = WORLD.AIRPORT;
-    const apron = new THREE.MeshLambertMaterial({ color: 0x565c62 });
+  buildAirport(ap, police) {
+    const apron = new THREE.MeshLambertMaterial({ color: police ? 0x42474f : 0x565c62 });
     const island = new THREE.Mesh(new THREE.BoxGeometry(ap.x1 - ap.x0, 1.2, ap.z1 - ap.z0), apron);
     island.position.set((ap.x0 + ap.x1) / 2, 0.1, (ap.z0 + ap.z1) / 2);
     island.receiveShadow = true;
@@ -623,44 +682,63 @@ const City = {
     this.group.add(runway);
     this.rwAngle = ang;
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff2c8 });
+    const lightMatR = new THREE.MeshBasicMaterial({ color: 0xff3333 });
+    const lightMatB = new THREE.MeshBasicMaterial({ color: 0x3366ff });
+    let li = 0;
     for (let t2 = 0; t2 <= rwLen; t2 += 65) {
       for (const side of [-1, 1]) {
         const lx = ap.rwA.x + Math.cos(ang) * t2 - Math.sin(ang) * side * 40;
         const lz = ap.rwA.z + Math.sin(ang) * t2 + Math.cos(ang) * side * 40;
-        const l = new THREE.Mesh(new THREE.SphereGeometry(2, 6, 5), lightMat);
+        const l = new THREE.Mesh(new THREE.SphereGeometry(2, 6, 5), police ? (li++ % 2 ? lightMatR : lightMatB) : lightMat);
         l.position.set(lx, 2, lz);
         this.group.add(l);
       }
     }
     const wt = makeWindowsTexture('#dfe4ea', 0.3);
     const termSide = new THREE.MeshPhongMaterial({ map: wt.map, emissiveMap: wt.emissive, emissiveIntensity: 0, shininess: 20 });
+    const tx = ap.x0 + 330, tz = ap.z0 + 120;
     const terminal = new THREE.Mesh(new THREE.BoxGeometry(300, 64, 130), termSide);
-    terminal.position.set(5800, 33, 4760);
+    terminal.position.set(tx, 33, tz);
     terminal.castShadow = true;
     this.group.add(terminal);
-    Colliders.add({ x: 5800, z: 4760, hw: 150, hd: 65 });
-    const termRoof = new THREE.Mesh(new THREE.BoxGeometry(320, 6, 150), new THREE.MeshLambertMaterial({ color: 0x3c4249 }));
-    termRoof.position.set(5800, 67, 4760);
+    Colliders.add({ x: tx, z: tz, hw: 150, hd: 65 });
+    const termRoof = new THREE.Mesh(new THREE.BoxGeometry(320, 6, 150), new THREE.MeshLambertMaterial({ color: police ? 0x2b3038 : 0x3c4249 }));
+    termRoof.position.set(tx, 67, tz);
     this.group.add(termRoof);
-    const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(16, 20, 110, 10), new THREE.MeshLambertMaterial({ color: 0xcfd5da }));
-    towerBase.position.set(5560, 56, 4760);
+    const px = ap.x0 + 90;
+    const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(16, 20, 110, 10), new THREE.MeshLambertMaterial({ color: police ? 0x9aa3b8 : 0xcfd5da }));
+    towerBase.position.set(px, 56, tz);
     this.group.add(towerBase);
-    Colliders.add({ x: 5560, z: 4760, r: 20 });
-    const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(26, 22, 22, 10), new THREE.MeshPhongMaterial({ color: 0x1c2833, shininess: 90 }));
-    towerTop.position.set(5560, 122, 4760);
+    Colliders.add({ x: px, z: tz, r: 20 });
+    const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(26, 22, 22, 10), new THREE.MeshPhongMaterial({ color: police ? 0x101b2e : 0x1c2833, shininess: 90 }));
+    towerTop.position.set(px, 122, tz);
     this.group.add(towerTop);
     const towerRoof = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 4, 10), new THREE.MeshLambertMaterial({ color: 0x3c4249 }));
-    towerRoof.position.set(5560, 135, 4760);
+    towerRoof.position.set(px, 135, tz);
     this.group.add(towerRoof);
-    const hangar = new THREE.Mesh(new THREE.BoxGeometry(150, 90, 120), new THREE.MeshPhongMaterial({ color: 0xb8bfc7, shininess: 30 }));
-    hangar.position.set(6010, 46, 5250);
+    const twBeacon = new THREE.Mesh(new THREE.SphereGeometry(3, 6, 5), new THREE.MeshBasicMaterial({ color: police ? 0x3366ff : 0xff3333 }));
+    twBeacon.position.set(px, 140, tz);
+    this.group.add(twBeacon);
+    const hx = ap.x1 - 140, hz = ap.z1 - 200;
+    const hangar = new THREE.Mesh(new THREE.BoxGeometry(150, 90, 120), new THREE.MeshPhongMaterial({ color: police ? 0x27406e : 0xb8bfc7, shininess: 30 }));
+    hangar.position.set(hx, 46, hz);
     hangar.castShadow = true;
     this.group.add(hangar);
-    Colliders.add({ x: 6010, z: 5250, hw: 75, hd: 60 });
-    const hangarDoor = new THREE.Mesh(new THREE.BoxGeometry(4, 62, 90), new THREE.MeshLambertMaterial({ color: 0x6e767e }));
-    hangarDoor.position.set(5933, 32, 5250);
+    Colliders.add({ x: hx, z: hz, hw: 75, hd: 60 });
+    const hangarDoor = new THREE.Mesh(new THREE.BoxGeometry(4, 62, 90), new THREE.MeshLambertMaterial({ color: police ? 0xdfe6ee : 0x6e767e }));
+    hangarDoor.position.set(hx - 77, 32, hz);
     this.group.add(hangarDoor);
-    this.airport = ap;
+    if (police) {
+      const sc = document.createElement('canvas'); sc.width = 256; sc.height = 64;
+      const sg = sc.getContext('2d');
+      sg.fillStyle = '#101b2e'; sg.fillRect(0, 0, 256, 64);
+      sg.fillStyle = '#ffd23f'; sg.font = 'bold 40px Arial'; sg.textAlign = 'center';
+      sg.fillText('V C P D', 128, 46);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(90, 20, 3), new THREE.MeshBasicMaterial({ map: texOf(sc) }));
+      sign.position.set(hx - 79, 72, hz);
+      this.group.add(sign);
+    }
+    if (!police) this.airport = ap;
   },
 
   buildDetails() {
@@ -906,19 +984,24 @@ const City = {
   },
 
   clampToLand(p, r) {
-    const ap = WORLD.AIRPORT;
     if (p.x > WORLD.WATER_X - r - 10) {
-      const onBridge = Math.abs(p.z - ap.bridgeZ) < 44;
-      const onIsland = p.x > ap.x0 && p.z > ap.z0 && p.z < ap.z1;
-      if (!onBridge && !onIsland) { p.x = WORLD.WATER_X - r - 10; return true; }
       let hit = false;
-      if (p.x > ap.x1 - r - 8) { p.x = ap.x1 - r - 8; hit = true; }
-      if (p.x > ap.x0) {
-        if (p.z < ap.z0 + r) { p.z = ap.z0 + r; hit = true; }
-        if (p.z > ap.z1 - r) { p.z = ap.z1 - r; hit = true; }
-      } else {
-        if (p.z < ap.bridgeZ - 40 + r) { p.z = ap.bridgeZ - 40 + r; hit = true; }
-        if (p.z > ap.bridgeZ + 40 - r) { p.z = ap.bridgeZ + 40 - r; hit = true; }
+      for (const ap of [WORLD.AIRPORT, WORLD.AIRPORT2]) {
+        const onBridge = Math.abs(p.z - ap.bridgeZ) < 44;
+        const onIsland = p.x > ap.x0 && p.z > ap.z0 && p.z < ap.z1;
+        if (!onBridge && !onIsland) continue;
+        if (p.x > ap.x1 - r - 8) { p.x = ap.x1 - r - 8; hit = true; }
+        if (p.x > ap.x0) {
+          if (p.z < ap.z0 + r) { p.z = ap.z0 + r; hit = true; }
+          if (p.z > ap.z1 - r) { p.z = ap.z1 - r; hit = true; }
+        } else {
+          if (p.z < ap.bridgeZ - 40 + r) { p.z = ap.bridgeZ - 40 + r; hit = true; }
+          if (p.z > ap.bridgeZ + 40 - r) { p.z = ap.bridgeZ + 40 - r; hit = true; }
+        }
+      }
+      if (!hit) {
+        const stillOn = [WORLD.AIRPORT, WORLD.AIRPORT2].some(ap => Math.abs(p.z - ap.bridgeZ) < 44 || (p.x > ap.x0 && p.z > ap.z0 && p.z < ap.z1));
+        if (!stillOn) { p.x = WORLD.WATER_X - r - 10; return true; }
       }
       return hit;
     }

@@ -72,6 +72,9 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
 - **Aéroport international** sur une île au coin sud-est de la carte (pont d'accès
   depuis la plage, à pied ou en voiture) : piste diagonale avec seuils, numéros
   et feux de bord, terminal, tour de contrôle, hangar.
+- **Base aérienne de la VCPD** sur une seconde île au coin nord-est de la carte
+  (pont d'accès depuis la plage) : plateforme militarisée, hangar bleu VCPD avec
+  enseigne, tour de contrôle et feux de piste rouges/bleus.
 - **3 avions de ligne** (livrées rouge/bleu/jaune) : décollage, montée,
   **traversée en diagonale de toute la ville** jusqu'au coin opposé, demi-tour,
   retour et atterrissage sur l'île — en boucle continue, phare clignotant et
@@ -84,6 +87,15 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   monter, `Maj` : descendre. Rappuie sur `R` (ou saute) pour rendre le contrôle :
   le pilote automatique reprend et ramène l'avion à l'aéroport tout seul.
   Tu peux aussi rester simplement passager pendant que l'IA vole.
+- **Textures d'avions retravaillées** : fuselages peints par texture procédurale
+  (rangées de hublots avec reflets, bande décorative, portes encadrées, panneaux
+  de rivets, capot anti-reflet du cockpit) + logos ronds sur la dérive.
+- **Escadrille de police** : 3 avions VCPD (livrée blanche/bleu marine, balise
+  rouge/bleu alternée) stationnés à la base aérienne. Dès **2 étoiles**, ils
+  décollent, te prennent en chasse **en l'air** (altitude adaptée à la tienne)
+  et **tirent** (mitrailleuse) tant que tu es recherché ; retombe sous 2 étoiles
+  et ils rentrent se poser à leur base. Leurs balles volent à ton altitude :
+  elles peuvent te toucher en vol comme au sol.
 - **Entrées de bâtiments** balisées : colonne de lumière orange pulsante + cadre
   doré + blip orange sur la minimap.
 - **Trafic pacifié** : les IA ralentissent bien avant le véhicule devant elles et
@@ -94,6 +106,10 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
 - **Chasseur de primes amélioré** : le fugitif est plus lent, **fuit le long des
   routes** (il ne se coince plus entre les immeubles) et tu peux l'**abattre à
   l'arme à feu** en plus de le percuter en voiture — les deux valident la mission.
+- **Arrestations en altitude corrigées** : la police ne peut plus t'arrêter ni
+  te tirer dessus alors que tu voles très au-dessus d'elle — les distances
+  d'arrestation et de tir comptent maintenant la **hauteur**, et les balles ne
+  connectent que si ton altitude est proche de leur trajectoire.
 - **Navigation de mission impossible à rater** : chaque marqueur (départ,
   destination, checkpoints, colis) est surmonté d'une **colonne de lumière
   géante pulsante** visible de très loin ; une **flèche de direction + distance

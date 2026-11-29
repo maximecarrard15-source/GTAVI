@@ -173,7 +173,7 @@ const Net = {
     } else if (d.t === 'st') {
       conn._st = d;
       const rp = this.remotes.get(conn._pid);
-      if (rp) { rp.tPos.set(d.x, 0, d.z); rp.tAngle = d.a; rp.group.visible = d.ct === null; }
+      if (rp) { rp.tPos.set(d.x, 0, d.z); rp.tAngle = d.a; rp.group.visible = d.ct === null; rp.jz = d.jz || 0; }
       const car = Game.cars.find(c => c.nid === d.ct && c.driver === conn._pid);
       if (car) { car.pos.set(d.x, 0, d.z); car.angle = d.a; car.vx = d.vx; car.vz = d.vz; }
     } else if (d.t === 'chat') {
@@ -255,7 +255,7 @@ const Net = {
         }
         let rp = this.remotes.get(pe.id);
         if (!rp) { rp = new RemotePlayer(pe.n || 'Joueur'); this.remotes.set(pe.id, rp); Game.group.add(rp.group); }
-        rp.tPos.set(pe.x, 0, pe.z); rp.tAngle = pe.a; rp.group.visible = pe.ct === null; rp.inCar = pe.ct !== null;
+        rp.tPos.set(pe.x, 0, pe.z); rp.tAngle = pe.a; rp.group.visible = pe.ct === null; rp.inCar = pe.ct !== null; rp.jz = pe.y || 0;
       }
       for (const [id, rp] of [...this.remotes]) {
         if (!d.pl.find(p => p.id === id)) {
@@ -383,10 +383,10 @@ const Net = {
       if (c.nid === undefined) c.nid = this.nid++;
       cs.push({ i: c.nid, x: +c.pos.x.toFixed(1), z: +c.pos.z.toFixed(1), a: +c.angle.toFixed(2), t: c.type, dd: c.dead, hp: Math.round(c.hp) });
     }
-    const pl = [{ id: 'me', n: this.myName, x: +Game.playerPos().x.toFixed(1), z: +Game.playerPos().z.toFixed(1), a: +Game.player.angle.toFixed(2), ct: Game.player.car && Game.player.car.nid !== undefined ? Game.player.car.nid : null }];
+    const pl = [{ id: 'me', n: this.myName, x: +Game.playerPos().x.toFixed(1), z: +Game.playerPos().z.toFixed(1), y: +(Game.player.jz || 0).toFixed(0), a: +Game.player.angle.toFixed(2), ct: Game.player.car && Game.player.car.nid !== undefined ? Game.player.car.nid : null }];
     for (const [pid, rp] of this.remotes) {
       const c = Game.cars.find(cc => cc.driver === pid);
-      pl.push({ id: pid, n: rp.name, x: +rp.pos.x.toFixed(1), z: +rp.pos.z.toFixed(1), a: +rp.angle.toFixed(2), ct: c && c.nid !== undefined ? c.nid : null });
+      pl.push({ id: pid, n: rp.name, x: +rp.pos.x.toFixed(1), z: +rp.pos.z.toFixed(1), y: +(rp.jz || 0).toFixed(0), a: +rp.angle.toFixed(2), ct: c && c.nid !== undefined ? c.nid : null });
     }
     const pks = Game.pickups.slice(0, 12).map(p => ({ k: p.kind, x: +p.pos.x.toFixed(0), z: +p.pos.z.toFixed(0) }));
     const base = {
@@ -431,7 +431,7 @@ const Net = {
     try {
       this.hostConn.send({
         t: 'st',
-        x: +p.x.toFixed(1), z: +p.z.toFixed(1), a: +Game.player.angle.toFixed(2),
+        x: +p.x.toFixed(1), z: +p.z.toFixed(1), jz: +(Game.player.jz || 0).toFixed(1), a: +Game.player.angle.toFixed(2),
         ct: Game.player.car ? 1 : null,
         vx: Game.player.car ? +Game.player.car.vx.toFixed(1) : 0,
         vz: Game.player.car ? +Game.player.car.vz.toFixed(1) : 0

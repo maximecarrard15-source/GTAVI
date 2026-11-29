@@ -76,6 +76,11 @@ const Game = {
       this.planes.push(plane);
       this.group.add(plane.group);
     }
+    for (let i = 0; i < 3; i++) {
+      const plane = new Plane(i, true);
+      this.planes.push(plane);
+      this.group.add(plane.group);
+    }
 
     const mk = (color) => new THREE.Mesh(
       new THREE.CylinderGeometry(18, 18, 50, 12),
@@ -184,13 +189,14 @@ const Game = {
     g.fillStyle = '#22301f'; g.fillRect(0, 0, 176, 176);
     g.fillStyle = '#4c4630'; g.fillRect(WORLD.SAND_X * sc, 0, 176, 176);
     g.fillStyle = '#1a49a0'; g.fillRect(WORLD.WATER_X * sc, 0, 176, 176);
-    const ap = WORLD.AIRPORT;
-    g.fillStyle = '#3d434a';
-    g.fillRect(ap.x0 * sc, ap.z0 * sc, (ap.x1 - ap.x0) * sc, (ap.z1 - ap.z0) * sc);
-    g.fillStyle = '#2b3f66';
-    g.fillRect(WORLD.SAND_X * sc, (ap.bridgeZ - 40) * sc, (ap.x0 - WORLD.SAND_X + 40) * sc, 80 * sc);
-    g.strokeStyle = '#e8e8e8'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(ap.rwA.x * sc, ap.rwA.z * sc); g.lineTo(ap.rwB.x * sc, ap.rwB.z * sc); g.stroke();
+    for (const [ap, pol] of [[WORLD.AIRPORT, false], [WORLD.AIRPORT2, true]]) {
+      g.fillStyle = pol ? '#2e3a52' : '#3d434a';
+      g.fillRect(ap.x0 * sc, ap.z0 * sc, (ap.x1 - ap.x0) * sc, (ap.z1 - ap.z0) * sc);
+      g.fillStyle = '#2b3f66';
+      g.fillRect(WORLD.SAND_X * sc, (ap.bridgeZ - 40) * sc, (ap.x0 - WORLD.SAND_X + 40) * sc, 80 * sc);
+      g.strokeStyle = '#e8e8e8'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(ap.rwA.x * sc, ap.rwA.z * sc); g.lineTo(ap.rwB.x * sc, ap.rwB.z * sc); g.stroke();
+    }
     g.strokeStyle = '#565b64'; g.lineWidth = 3;
     for (const x of WORLD.Xs) { g.beginPath(); g.moveTo(x * sc, 0); g.lineTo(x * sc, WORLD.H * sc); g.stroke(); }
     for (const z of WORLD.Ys) { g.beginPath(); g.moveTo(0, z * sc); g.lineTo(WORLD.CITY_X_MAX * sc, z * sc); g.stroke(); }
@@ -334,9 +340,9 @@ const Game = {
     Police.crime(this.player.car ? 0.5 : 2.5);
   },
 
-  shoot(fromPos, dir, byCop, dmg, weapon) {
+  shoot(fromPos, dir, byCop, dmg, weapon, y) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 4, 4), new THREE.MeshBasicMaterial({ color: byCop ? 0xff5050 : 0xfff060 }));
-    m.position.copy(fromPos); m.position.y = byCop ? 14 : 18;
+    m.position.copy(fromPos); m.position.y = y !== undefined ? y : (byCop ? 14 : 18);
     this.group.add(m);
     this.bullets.push({ m, dx: dir.x, dz: dir.z, life: 1.1, byCop, dmg: dmg || 14 });
     if (byCop) Sound.shot(); else if (weapon === 'smg' || weapon === 'minigun') Sound.smg(); else Sound.shot();
@@ -357,7 +363,7 @@ const Game = {
       const nx = b.m.position.x + b.dx * step, nz = b.m.position.z + b.dz * step;
       let hit = nx < 0 || nz < 0 || nx > WORLD.W || nz > WORLD.H;
       const probe = { x: nx, z: nz };
-      if (!hit) {
+      if (!hit && b.m.position.y < 120) {
         for (const c of Colliders.query(nx, nz)) {
           if (c.hw !== undefined && Math.abs(nx - c.x) < c.hw && Math.abs(nz - c.z) < c.hd) { hit = true; this.sparks(new THREE.Vector3(nx, 0, nz), 3); break; }
         }
@@ -371,7 +377,7 @@ const Game = {
         if (!hit) for (const f of (Police.foots || [])) if (!f.dead && Math.hypot(f.pos.x - nx, f.pos.z - nz) < 8) { f.die(true); this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33); hit = true; break; }
         if (!hit) for (const [pid, rp] of Net.remotes) {
           if (rp.inCar) continue;
-          if (Math.hypot(rp.pos.x - nx, rp.pos.z - nz) < 10) {
+          if (Math.hypot(rp.pos.x - nx, rp.pos.z - nz) < 10 && Math.abs((rp.jz || 0) - b.m.position.y) < 45) {
             this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33);
             Net.playerHit(pid, b.dmg);
             Police.crime(1);
@@ -380,7 +386,7 @@ const Game = {
         }
         if (!hit && !this.player.car && !this.player.deadState && Net.mode === 'host') {
           const pp = this.playerPos();
-          if (Math.hypot(pp.x - nx, pp.z - nz) < 10) { this.player.damage(b.dmg); this.dirtyHUD = true; hit = true; }
+          if (Math.hypot(pp.x - nx, pp.z - nz) < 10 && Math.abs((this.player.jz || 0) - b.m.position.y) < 45) { this.player.damage(b.dmg); this.dirtyHUD = true; hit = true; }
         }
         if (!hit && Missions.targetPed && Missions.state === 'running' && !Missions.targetPed.dead && Missions.targetPed.pos.distanceTo(new THREE.Vector3(nx, 0, nz)) < 12) {
           Missions.targetPed.die(false);
@@ -390,7 +396,7 @@ const Game = {
         }
       }
       if (!hit && b.byCop) {
-        if (!this.player.car && !this.player.deadState && Math.hypot(this.player.pos.x - nx, this.player.pos.z - nz) < 8) {
+        if (!this.player.car && !this.player.deadState && Math.hypot(this.player.pos.x - nx, this.player.pos.z - nz) < 8 && Math.abs((this.player.jz || 0) - b.m.position.y) < 45) {
           this.player.damage(b.dmg); hit = true;
         } else if (this.player.car && Math.hypot(this.player.car.pos.x - nx, this.player.car.pos.z - nz) < 26) {
           this.player.car.damage(b.dmg * 0.6); hit = true;
@@ -899,7 +905,7 @@ const Game = {
     for (const c of this.cars) if (c.isPolice && !c.dead) blip(c.pos.x, c.pos.z, Math.floor(this.dayT * 2) % 2 ? '#ff4444' : '#4467ff');
     for (const f of (Police.foots || [])) if (!f.dead) blip(f.pos.x, f.pos.z, '#ff4444', 2.6);
     for (const [, rp] of Net.remotes) blip(rp.pos.x, rp.pos.z, '#ff9de2');
-    for (const pl of this.planes || []) blip(pl.pos.x, pl.pos.z, '#e8e8e8', 3);
+    for (const pl of this.planes || []) blip(pl.pos.x, pl.pos.z, pl.police ? (Math.floor(performance.now() / 300) % 2 ? '#ff4040' : '#4d7dff') : '#e8e8e8', 3);
     blip(City.spray.x, City.spray.z, '#39c0ff');
     blip(City.hospital.x, City.hospital.z, '#ffffff');
     for (const pk of this.pickups) blip(pk.pos.x, pk.pos.z, '#7be08a', 2.4);
