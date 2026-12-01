@@ -249,23 +249,21 @@ const Net = {
         }
       }
       for (const pe of d.pl) {
-        if (pe.id === 'me') {
-          this.myCarNid = pe.ct;
-          continue;
-        }
+        if (pe.id === this.myId) continue;
+        if (pe.id === 'me') this.myCarNid = pe.ct;
         let rp = this.remotes.get(pe.id);
-        if (!rp) { rp = new RemotePlayer(pe.n || 'Joueur'); this.remotes.set(pe.id, rp); Game.group.add(rp.group); }
+        if (!rp) { rp = new RemotePlayer(pe.n || (pe.id === 'me' ? 'Hôte' : 'Joueur')); this.remotes.set(pe.id, rp); Game.group.add(rp.group); }
         rp.tPos.set(pe.x, 0, pe.z); rp.tAngle = pe.a; rp.group.visible = pe.ct === null; rp.inCar = pe.ct !== null; rp.jz = pe.y || 0;
       }
       for (const [id, rp] of [...this.remotes]) {
-        if (!d.pl.find(p => p.id === id)) {
+        if (id === this.myId || !d.pl.find(p => p.id === id)) {
           Game.group.remove(rp.group);
           this.remotes.delete(id);
         }
       }
       Police.wanted = d.w;
       Game.dirtyHUD = true;
-      Game.dayT = d.t;
+      Game.dayT = d.d;
       this.applyMarker(Game.sprayMarker, d.sp);
       this.applyMarker(Game.hospitalMarker, d.hp2);
       const pkSeen = new Set();

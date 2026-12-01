@@ -139,6 +139,10 @@ Détails techniques (`js/net.js`) :
 - Topologie étoile : l'hôte fait tourner la simulation (trafic, piétons, police,
   dégâts) et diffuse 15 snapshots/s ; les clients prédisent localement
   leur propre voiture.
+- **Tout le monde se voit** : l'hôte et chaque invité apparaissent avec leur
+  nom au-dessus du personnage chez tous les joueurs (plus de fantôme de
+  soi-même ni d'hôte invisible côté invités).
+- **Heure synchronisée** : le cycle jour/nuit des invités suit celui de l'hôte.
 - **Chat relayé par l'hôte**, messages système (arrivées/départs).
 - Nomme-tags au-dessus des autres joueurs, blips violets sur la minimap.
 - **Missions pour tous** : chaque joueur (hôte ou client) lance et termine
