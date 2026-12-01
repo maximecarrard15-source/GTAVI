@@ -1,6 +1,6 @@
 const Police = {
   list: [], foots: [], wanted: 0, heat: 0, sight: 0, blinkT: 0, bustT: 0,
-  STARS: [0, 4, 12, 22, 34],
+  STARS: [0, 2, 5, 10, 16],
 
   reset() {
     for (const c of this.list) Game.removeCar(c);
@@ -12,7 +12,7 @@ const Police = {
   },
 
   crime(n) {
-    this.heat += n;
+    this.heat += n * 1.5;
     let lv = 0;
     for (let i = 0; i < this.STARS.length; i++) if (this.heat >= this.STARS[i]) lv = i;
     if (lv > this.wanted) { this.wanted = lv; Game.dirtyHUD = true; Game.toast('⚠ Les VCPD te cherchent !'); }
@@ -40,7 +40,7 @@ const Police = {
     }
     if (close) this.sight = 0; else this.sight += dt;
     if (this.sight > 11 && this.wanted > 0) {
-      this.wanted--; this.heat = Math.max(0, this.heat - 8); this.sight = 0;
+      this.wanted--; this.heat = Math.max(0, this.heat - 5); this.sight = 0;
       Game.dirtyHUD = true;
       if (this.wanted === 0) Game.toast('▷ Tu as semé la police.');
     }

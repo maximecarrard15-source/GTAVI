@@ -1078,7 +1078,7 @@ const Game = {
   },
 
   nearestBoat() {
-    let best = null, bd = 90;
+    let best = null, bd = 120;
     for (const b of this.boats || []) {
       if (b.driver) continue;
       const d = Math.hypot(b.pos.x - this.player.pos.x, b.pos.z - this.player.pos.z);
@@ -1102,7 +1102,7 @@ const Game = {
     Sound.stopEngine();
     const side = new THREE.Vector3(Math.cos(b.angle), 0, Math.sin(b.angle)).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
     this.player.pos.copy(b.pos).add(side.multiplyScalar(22));
-    City.clampToLand(this.player.pos, 8);
+    City.clampToSwim(this.player.pos, 8);
     this.toast('Tu accostes.');
   },
 
@@ -1235,7 +1235,8 @@ const Game = {
     const move = pilot ? 0 : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
     const strafe = pilot ? 0 : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
     const sprint = !pilot && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
-    const spd = sprint ? 280 : 150;
+    const inWater = this.player.pos.x > WORLD.WATER_X && !this.player.boat;
+    const spd = inWater ? 90 : (sprint ? 280 : 150);
     if (move !== 0 || strafe !== 0) {
       const fx = Math.cos(Input.look.yaw), fz = Math.sin(Input.look.yaw);
       const rx = -Math.sin(Input.look.yaw), rz = Math.cos(Input.look.yaw);
@@ -1264,9 +1265,9 @@ const Game = {
       this.player.group.position.set(this.player.pos.x, this.player.jz || 0, this.player.pos.z);
       return;
     }
-    if (!this.player.interior) City.clampToLand(this.player.pos, 8);
+    if (!this.player.interior) City.clampToSwim(this.player.pos, 8);
     City.collide(this.player.pos, 8);
-    this.player.group.position.set(this.player.pos.x, this.player.jz || 0, this.player.pos.z);
+    this.player.group.position.set(this.player.pos.x, (this.player.jz || 0) - (inWater ? 1.4 : 0), this.player.pos.z);
   }
 };
 

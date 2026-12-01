@@ -1016,6 +1016,39 @@ const City = {
     return { x: 100 + Math.random() * (WORLD.CITY_X_MAX - 200), z: rz + (Math.random() < 0.5 ? -61 : 61) };
   },
 
+  clampToSwim(p, r) {
+    const lim = WORLD.WATER_X + 320;
+    if (p.x > WORLD.WATER_X - r - 10) {
+      for (const ap of [WORLD.AIRPORT, WORLD.AIRPORT2]) {
+        const onBridge = Math.abs(p.z - ap.bridgeZ) < 44;
+        const onIsland = p.x > ap.x0 && p.z > ap.z0 && p.z < ap.z1;
+        if (onBridge || onIsland) {
+          let hit = false;
+          if (p.x > ap.x1 - r - 8) { p.x = ap.x1 - r - 8; hit = true; }
+          if (p.x > ap.x0) {
+            if (p.z < ap.z0 + r) { p.z = ap.z0 + r; hit = true; }
+            if (p.z > ap.z1 - r) { p.z = ap.z1 - r; hit = true; }
+          } else {
+            if (p.z < ap.bridgeZ - 40 + r) { p.z = ap.bridgeZ - 40 + r; hit = true; }
+            if (p.z > ap.bridgeZ + 40 - r) { p.z = ap.bridgeZ + 40 - r; hit = true; }
+          }
+          return hit;
+        }
+        if (p.x > ap.x0 - r && p.z > ap.z0 - r && p.z < ap.z1 + r) {
+          if (p.z < (ap.z0 + ap.z1) / 2) p.z = ap.z0 - r;
+          else p.z = ap.z1 + r;
+          return true;
+        }
+      }
+      if (p.x > lim) { p.x = lim; return true; }
+      return false;
+    }
+    if (p.x < r + 10) { p.x = r + 10; return true; }
+    if (p.z < r + 10) { p.z = r + 10; return true; }
+    if (p.z > WORLD.H - r - 10) { p.z = WORLD.H - r - 10; return true; }
+    return false;
+  },
+
   clampToLand(p, r) {
     if (p.x > WORLD.WATER_X - r - 10) {
       let hit = false;

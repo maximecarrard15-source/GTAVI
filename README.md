@@ -56,6 +56,12 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   portes orange sur les façades, **F pour entrer/sortir**, bar, barman, canapé,
   caisse d'argent à récolter — et une planque parfaite pour semer la police.
 - **Mort** : le personnage s'effondre à plat au sol (animé) avant l'écran WASTED.
+- **Nage** : marche directement dans l'océan pour rejoindre les bateaux — tu
+  avances en demi-immersé (plus lentement) jusqu'à ~25 m du rivage, et tu
+  nages jusqu'à ton bateau quand tu en descends au large.
+- **Étoiles plus accessibles** : les seuils de recherche ont été abaissés et
+  les gains de « chaleur » augmentés d'un tiers — un vol de voiture ou deux
+  petits délits suffisent maintenant pour déclencher les VCPD.
 - **Police VCPD** : 5 étoiles de recherche, poursuites, gyrophare + sirène,
   tirs d'agents, **patrouilles ambiantes** — 2 voitures de police roulent
   normalement dans la ville même à 0 étoile et deviennent hostiles dès que tu
