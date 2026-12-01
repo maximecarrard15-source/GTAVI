@@ -127,6 +127,49 @@ const Missions = {
         } else return 'done';
         return null;
       }
+    },
+    {
+      name: 'LIVRAISON AÉRIENNE',
+      brief: 'Monte dans un avion et traverse les 4 anneaux dorés au-dessus de la ville !',
+      startPt: { x: 5760, z: 4900 },
+      reward: 1200,
+      init(obj) {
+        obj.timer = 240;
+        obj.ringIndex = 0;
+        obj.rings = [];
+        const pts = [[4800, 4250, 320], [3500, 3050, 380], [2200, 1850, 420], [1150, 1000, 380]];
+        for (const p of pts) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(62, 7, 10, 26),
+            new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.85 })
+          );
+          ring.position.set(p[0], p[2], p[1]);
+          ring.rotation.y = Math.PI / 2 - Math.atan2(900 - p[1], 900 - p[0]);
+          Game.group.add(ring);
+          obj.rings.push({ mesh: ring, pos: new THREE.Vector3(p[0], p[2], p[1]) });
+        }
+        Missions.setMarker({ x: pts[0][0], z: pts[0][1] }, 0xffd23c);
+      },
+      update(obj, dt) {
+        obj.timer -= dt;
+        if (obj.timer <= 0) return 'fail-time';
+        const ring = obj.rings[obj.ringIndex];
+        if (!ring) return 'done';
+        const pl = Game.player.plane;
+        const cx = pl ? pl.pos.x : Game.playerPos().x;
+        const cz = pl ? pl.pos.z : Game.playerPos().z;
+        const cy = pl ? pl.y : (Game.player.jz || 0);
+        const d3 = Math.hypot(cx - ring.pos.x, cz - ring.pos.z, cy - ring.pos.y);
+        obj.setObjective('Anneau ' + (obj.ringIndex + 1) + '/4 : ' + Math.round(d3 / 13) + ' m (altitude ' + Math.round(Math.abs(cy - ring.pos.y) / 13) + ' m) — ' + Math.ceil(obj.timer) + 's');
+        Missions.setMarker({ x: ring.pos.x, z: ring.pos.z }, 0xffd23c);
+        if (d3 < 75) {
+          obj.ringIndex++;
+          Sound.ding();
+          Game.toast(obj.ringIndex >= obj.rings.length ? 'Dernier anneau franchi !' : 'Anneau ' + obj.ringIndex + '/4 ! Continue !');
+          if (obj.ringIndex >= obj.rings.length) return 'done';
+        }
+        return null;
+      }
     }
   ],
 
@@ -178,6 +221,8 @@ const Missions = {
     if (this.targetPed) { Game.group.remove(this.targetPed.group); this.targetPed = null; }
     for (const p of this.packages) Game.group.remove(p.mesh);
     this.packages = [];
+    for (const r of this.rings || []) Game.group.remove(r.mesh);
+    this.rings = [];
     this.marker.visible = false;
     this.beam.visible = false;
   },
@@ -236,6 +281,12 @@ const Missions = {
       this.marker.position.y = 30 + Math.sin(performance.now() / 350) * 5;
       this.beam.material.opacity = pulse;
       this.beam.rotation.y += dt * 0.5;
+    }
+    for (const r of this.rings || []) {
+      r.mesh.rotation.z += dt * 0.8;
+      r.mesh.material.opacity = 0.6 + 0.3 * (0.5 + 0.5 * Math.sin(performance.now() / 300 + r.pos.x));
+      const s = 1 + Math.sin(performance.now() / 350 + r.pos.z) * 0.05;
+      r.mesh.scale.set(s, s, 1);
     }
   },
 

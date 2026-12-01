@@ -257,57 +257,90 @@ function makeRunwayTexture() {
 }
 
 function makeFuselageTexture(bodyHex, stripeHex, police) {
-  const c = noiseCanvas(256, 1024, '#ffffff', 900);
+  const W2 = 512, H2 = 2048;
+  const c = noiseCanvas(W2, H2, '#ffffff', 2600);
   const g = c.getContext('2d');
-  g.fillStyle = '#' + bodyHex.toString(16).padStart(6, '0');
-  g.fillRect(0, 0, 256, 1024);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0,' + (0.02 + Math.random() * 0.05) : '255,255,255,' + (0.03 + Math.random() * 0.05)) + ')';
-    g.fillRect(Math.random() * 256, Math.random() * 1024, 2 + Math.random() * 4, 2 + Math.random() * 4);
+  const body = '#' + bodyHex.toString(16).padStart(6, '0');
+  g.fillStyle = body;
+  g.fillRect(0, 0, W2, H2);
+  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(96, 0, 160, H2);
+  g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(352, 0, 128, H2);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0,' + (0.015 + Math.random() * 0.04) : '255,255,255,' + (0.02 + Math.random() * 0.05)) + ')';
+    g.fillRect(Math.random() * W2, Math.random() * H2, 2 + Math.random() * 5, 2 + Math.random() * 5);
+  }
+  for (let y = 150; y < H2 - 100; y += 155) {
+    g.strokeStyle = 'rgba(30,36,44,0.16)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W2, y); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y + 2); g.lineTo(W2, y + 2); g.stroke();
+    g.fillStyle = 'rgba(40,48,58,0.28)';
+    for (let x = 10; x < W2; x += 26) { g.fillRect(x, y - 6, 2.5, 2.5); g.fillRect(x + 13, y - 6, 2.5, 2.5); }
+  }
+  for (let x = 0; x < W2; x += 128) {
+    g.strokeStyle = 'rgba(0,0,0,0.05)';
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H2); g.stroke();
   }
   const stripe = '#' + stripeHex.toString(16).padStart(6, '0');
-  const bands = [0, 128];
-  for (const bx of bands) {
-    g.fillStyle = stripe;
-    if (bx === 0) { g.fillRect(230, 620, 26, 26); g.fillRect(0, 620, 26, 26); }
-    else g.fillRect(bx - 13, 620, 26, 26);
+  for (const bx of [0, 256]) {
+    if (bx === 0) { g.fillStyle = stripe; g.fillRect(462, 1180, 50, 58); g.fillRect(0, 1180, 50, 58); }
+    else { g.fillStyle = stripe; g.fillRect(bx - 25, 1180, 50, 58); }
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    if (bx === 0) { g.fillRect(462, 1240, 50, 7); g.fillRect(0, 1240, 50, 7); }
+    else g.fillRect(bx - 25, 1240, 50, 7);
   }
-  for (const bx of bands) {
-    const wx = bx === 0 ? 250 : bx - 6;
-    for (let y = 120; y < 600; y += 26) {
-      g.fillStyle = 'rgba(20,30,42,0.92)';
-      g.fillRect(wx, y, 12, 16);
-      g.fillStyle = 'rgba(150,190,220,0.55)';
-      g.fillRect(wx + 2, y + 2, 4, 5);
+  for (const bx of [0, 256]) {
+    const wx = bx === 0 ? 486 : bx - 14;
+    for (let y = 240; y < 1120; y += 58) {
+      g.fillStyle = 'rgba(26,32,42,0.95)';
+      g.fillRect(wx, y, 30, 38);
+      g.fillStyle = 'rgba(14,20,28,0.9)';
+      g.fillRect(wx + 3, y + 3, 24, 32);
+      g.fillStyle = 'rgba(140,185,225,0.6)';
+      g.fillRect(wx + 5, y + 5, 10, 12);
+      g.fillStyle = 'rgba(255,255,255,0.5)';
+      g.fillRect(wx + 20, y + 6, 4, 6);
     }
   }
-  for (const bx of bands) {
-    const dx = bx === 0 ? 246 : bx - 10;
-    g.strokeStyle = 'rgba(40,48,58,0.7)'; g.lineWidth = 2;
-    g.strokeRect(dx, 700, 18, 54);
-    g.strokeRect(dx, 810, 18, 54);
-    g.beginPath(); g.arc(dx + 9, 730, 2, 0, 7); g.stroke();
+  for (const bx of [0, 256]) {
+    const dx = bx === 0 ? 478 : bx - 24;
+    g.strokeStyle = 'rgba(30,36,44,0.75)'; g.lineWidth = 3;
+    g.strokeRect(dx, 1330, 40, 120);
+    g.strokeRect(dx, 1520, 40, 120);
+    g.fillStyle = 'rgba(200,210,220,0.9)';
+    g.fillRect(dx + 30, 1385, 7, 18);
+    g.fillRect(dx + 30, 1575, 7, 18);
+    g.fillStyle = 'rgba(26,32,42,0.85)';
+    g.fillRect(dx + 8, 1360, 22, 26);
   }
-  for (let y = 60; y < 1024; y += 130) {
-    g.strokeStyle = 'rgba(0,0,0,0.1)'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke();
+  g.fillStyle = 'rgba(24,30,38,0.88)';
+  g.fillRect(0, 0, W2, 110);
+  g.fillStyle = 'rgba(110,160,205,0.4)';
+  g.fillRect(0, 88, W2, 14);
+  for (const bx of [0, 256]) {
+    const cx = bx === 0 ? 470 : bx - 60;
+    g.fillStyle = 'rgba(18,26,36,0.95)';
+    g.beginPath();
+    g.moveTo(cx, 60); g.lineTo(cx + 84, 60); g.lineTo(cx + 84, 128); g.lineTo(cx + 30, 128); g.lineTo(cx, 90);
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(150,200,240,0.45)';
+    g.fillRect(cx + 8, 66, 60, 10);
   }
-  for (let x = 0; x < 256; x += 64) {
-    g.strokeStyle = 'rgba(0,0,0,0.07)';
-    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 1024); g.stroke();
+  g.fillStyle = 'rgba(40,48,58,0.85)';
+  g.font = 'bold 40px Arial'; g.textAlign = 'center';
+  for (const bx of [0, 256]) {
+    const rx = bx === 0 ? 40 : 256;
+    g.save(); g.translate(rx, 1930); g.rotate(-Math.PI / 2); g.fillText(police ? 'VCPD-1' : 'VP-CVI', 0, 0); g.restore();
   }
-  g.fillStyle = 'rgba(25,32,40,0.85)';
-  g.fillRect(0, 0, 256, 46);
-  g.fillStyle = 'rgba(120,170,210,0.35)';
-  g.fillRect(0, 30, 256, 10);
   if (police) {
-    g.fillStyle = '#10265c';
-    g.fillRect(0, 660, 256, 60);
-    g.fillStyle = '#ffd23f';
-    g.font = 'bold 44px Arial'; g.textAlign = 'center';
-    g.fillText('POLICE', 128, 706);
-    g.fillStyle = '#e8edf2';
-    g.fillRect(0, 660, 256, 5);
+    for (const bx of [0, 256]) {
+      if (bx === 0) { g.fillStyle = '#10265c'; g.fillRect(0, 1010, 470, 120); g.fillRect(462, 1010, 50, 120); }
+      else { g.fillStyle = '#10265c'; g.fillRect(bx - 235, 1010, 470, 120); }
+      g.fillStyle = '#ffd23f';
+      g.font = 'bold 84px Arial'; g.textAlign = 'center';
+      g.fillText('POLICE', bx === 0 ? 235 : 256, 1102);
+      g.fillStyle = '#e8edf2'; g.fillRect(bx === 0 ? 0 : 21, 1010, 448, 8);
+    }
   }
   const tex = texOf(c);
   tex.wrapS = THREE.RepeatWrapping;

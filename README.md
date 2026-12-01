@@ -25,6 +25,8 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
 | `1` / `2` / `3` / `4` / `5` | Pistolet / SMG / Fusil à pompe / Sniper / Mitrailleuse |
 | `Espace` (à pied) | Sauter |
 | `Maj` (à pied) | Sprinter (x1,9) |
+| `Espace` / `Maj` (hélico) | Monter / descendre |
+| `R` (à bord d'un avion) | Prendre / rendre les commandes |
 | `Échap` / `P` | Pause |
 
 ## 🚗 Contenu
@@ -95,14 +97,32 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   décollent, te prennent en chasse **en l'air** (altitude adaptée à la tienne)
   et **tirent** (mitrailleuse) tant que tu es recherché ; retombe sous 2 étoiles
   et ils rentrent se poser à leur base. Leurs balles volent à ton altitude :
-  elles peuvent te toucher en vol comme au sol.
+  elles peuvent te toucher en vol comme au sol. La patrouille vole en
+  **formation en V** derrière le leader, lâche des **fusées éclairantes** quand
+  tu es proche, et t'éclaire au **projecteur de nuit**.
+- **Fusées éclairantes** : les avions de police en chasse lâchent des lumigrènes
+  à combustion lente qui descendent en vacillant (halo additif orange).
 - **Entrées de bâtiments** balisées : colonne de lumière orange pulsante + cadre
   doré + blip orange sur la minimap.
 - **Trafic pacifié** : les IA ralentissent bien avant le véhicule devant elles et
   ne s'entre-détruisent plus (ni collisions, ni explosions en chaîne) ; les poteaux
   de feux tricolores ont été retirés des carrefours.
-- **4 missions** : Livraison Express, Vice Rush (course à checkpoints),
-  Chasseur de primes, Contrebande.
+- **Bateaux pilotables** : 5 bateaux à moteur sur l'océan (2 le long de la plage,
+  2 au large, 1 près de l'aérodrome de police) — **`F` pour monter/descendre**,
+  `W`/`S` : accélérer/reculer, `A`/`D` : virages avec inertie, tangage sur les
+  vagues, rebonds sur la plage et les îles.
+- **Hélicoptères** : un civil posé sur l'aéroport du sud-est et un VCPD à la base
+  aérienne du nord-est — **`F` pour monter**, `Espace` : monter, `Maj` : descendre,
+  `W`/`S` : avancer/reculer, `A`/`D` : pivoter (rotor principal + rotor de queue
+  animés, inclinaison en vol, ombre au sol). Dès **3 étoiles**, l'hélico de police
+  décolle, te poursuit dans les airs et t'éclaire avec son **projecteur la nuit**.
+- **Motos et vélos** : la Viper 900 et le BMX Vice roulent dans le trafic et sont
+  garés un peu partout (toutes volables, 2 roues, cadres/tanks/guidons détaillés).
+- **5 missions** : Livraison Express, Vice Rush (course à checkpoints),
+  Chasseur de primes, Contrebande et **Livraison Aérienne** — monte dans un avion
+  et traverse **4 anneaux dorés géants** suspendus au-dessus de la ville (l'anneau
+  courant est balisé par une colonne de lumière + flèche + distance, récompense
+  $1200).
 - **Chasseur de primes amélioré** : le fugitif est plus lent, **fuit le long des
   routes** (il ne se coince plus entre les immeubles) et tu peux l'**abattre à
   l'arme à feu** en plus de le percuter en voiture — les deux valident la mission.
@@ -150,6 +170,12 @@ Détails techniques (`js/net.js`) :
 - **PvP** : les joueurs peuvent se tirer dessus — les impacts entre joueurs sont
   détectés par l'hôte et synchronisés à tous (dégâts + toast « Touché par un
   joueur ! »).
+- **Avions synchronisés** : la position, l'altitude et le cap des avions
+  (civiles + escadrille VCPD) voyagent dans les snapshots — les invités voient
+  les mêmes avions que l'hôte en **avions fantômes** fluidifiés par
+  interpolation. Seul **l'hôte peut piloter** (`R`) ; les invités peuvent monter
+  à bord comme passagers. Bateaux et hélicoptères restent locaux à chaque
+  machine (non synchronisés).
 
 ## 🧱 Stack
 

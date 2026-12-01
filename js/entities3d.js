@@ -30,7 +30,9 @@ const CAR_TYPES = {
   sedan: { name: 'Regalia', len: 48, wid: 21, accel: 288, maxF: 560, maxR: -180, colors: [0x9aa4b0, 0x4a6fd4, 0xc47fe8, 0x59c98f, 0x302f38], hp: 120 },
   taxi: { name: 'Taxi Vice', len: 48, wid: 21, accel: 288, maxF: 560, maxR: -180, colors: [0xf7c948], hp: 120 },
   pickup: { name: 'Bobcat', len: 52, wid: 23, accel: 253, maxF: 500, maxR: -170, colors: [0x8a5a33, 0x556b2f, 0x708090], hp: 150 },
-  police: { name: 'VCPD Cruiser', len: 50, wid: 22, accel: 375, maxF: 660, maxR: -200, colors: [0xf4f4f4], hp: 160 }
+  police: { name: 'VCPD Cruiser', len: 50, wid: 22, accel: 375, maxF: 660, maxR: -200, colors: [0xf4f4f4], hp: 160 },
+  moto: { name: 'Viper 900', len: 24, wid: 9, accel: 430, maxF: 780, maxR: -140, colors: [0xd42a2a, 0x22262b, 0x2f9fdb, 0xffd23c], hp: 60 },
+  velo: { name: 'BMX Vice', len: 20, wid: 8, accel: 160, maxF: 280, maxR: -90, colors: [0x37d067, 0xff8a3c, 0x69d2e7, 0xf4f4f4], hp: 40 }
 };
 
 class Car {
@@ -57,7 +59,28 @@ class Car {
       m.position.set(px, py, pz); m.castShadow = true; this.group.add(m); return m;
     };
 
-    if (type === 'sport') {
+    const bike = type === 'moto' || type === 'velo';
+    if (bike) {
+      box(t.len * 0.5, 2.6, 2.4, darkMat, 0, 9.5, 0);
+      if (type === 'moto') {
+        box(t.len * 0.3, 5.5, 4.4, this.bodyMat, t.len * 0.14, 12.8, 0);
+        box(5, 5.5, 3.6, darkMat, -t.len * 0.04, 9, 0);
+        const exB = box(10, 1.7, 1.7, chromeMat, -t.len * 0.08, 7.2, 2.2);
+        box(1.8, 2.6, 2.6, new THREE.MeshBasicMaterial({ color: 0xfff2b0 }), t.len / 2 - 0.6, 10.5, 0);
+      } else {
+        box(t.len * 0.42, 1.7, 1.7, this.bodyMat, 0, 13.2, 0);
+        box(2.4, 2.4, 2.4, chromeMat, -t.len * 0.14, 10.4, 0);
+      }
+      box(t.len * 0.28, 2.6, 3.2, darkMat, -t.len * 0.22, 12.6, 0);
+      box(1.9, 6.5, 1.9, darkMat, t.len * 0.32, 11.5, 0);
+      box(1.2, 1.2, t.wid + 3, chromeMat, t.len * 0.32, 15.2, 0);
+      box(1.2, 1.2, t.wid + 3, darkMat, -t.len * 0.28, 14.6, 0);
+      for (const fwx of [t.len / 2 - 3, -t.len / 2 + 3]) {
+        box(7, 1.2, 3.4, this.bodyMat, fwx, 10.4, 0);
+      }
+      const tailB = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2, 2), new THREE.MeshBasicMaterial({ color: 0xff3526 }));
+      tailB.position.set(-t.len / 2 - 0.4, 11, 0); this.group.add(tailB);
+    } else if (type === 'sport') {
       box(t.len, 8.5, t.wid, this.bodyMat, 0, 7.6, 0);
       const hood = box(t.len * 0.46, 3.2, t.wid * 0.97, this.bodyMat, t.len * 0.26, 12, 0); hood.rotation.z = 0.06;
       const cab = box(t.len * 0.38, 7, t.wid * 0.84, this.bodyMat, -t.len * 0.15, 15.5, 0); cab.rotation.z = -0.12;
@@ -91,24 +114,26 @@ class Car {
       box(t.len * 0.9, 0.8, 1, darkMat, 0, 13.2, -t.wid / 2 - 0.15);
     }
 
-    const mirrorGeo = new THREE.BoxGeometry(1.6, 1.6, 3.4);
-    const mirY = type === 'sport' ? 15 : (type === 'pickup' ? 18 : 19.5);
-    for (const mz of [-t.wid / 2 - 1.6, t.wid / 2 + 1.6]) {
-      const mir = new THREE.Mesh(mirrorGeo, cabinMat);
-      mir.position.set(type === 'pickup' ? t.len * 0.22 : t.len * 0.13, mirY, mz); this.group.add(mir);
-    }
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(1, 3.5, 7), new THREE.MeshPhongMaterial({ color: 0xe9e9e0, shininess: 40 }));
-    plate.position.set(-t.len / 2 - 0.3, 6, 0); this.group.add(plate);
-    const bumpMat = new THREE.MeshLambertMaterial({ color: 0x1a1d22 });
-    for (const bx of [t.len / 2 - 1, -t.len / 2 + 1]) {
-      const bump = new THREE.Mesh(new THREE.BoxGeometry(4, 5, t.wid + 1), bumpMat);
-      bump.position.set(bx, 5.5, 0); this.group.add(bump);
-    }
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff3526 });
-    const tlY = type === 'sport' ? 9.5 : 10;
-    for (const hz of [-t.wid / 2 + 4, t.wid / 2 - 4]) {
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3, 4), tailMat);
-      tl.position.set(-t.len / 2 - 0.4, tlY, hz); this.group.add(tl);
+    if (!bike) {
+      const mirrorGeo = new THREE.BoxGeometry(1.6, 1.6, 3.4);
+      const mirY = type === 'sport' ? 15 : (type === 'pickup' ? 18 : 19.5);
+      for (const mz of [-t.wid / 2 - 1.6, t.wid / 2 + 1.6]) {
+        const mir = new THREE.Mesh(mirrorGeo, cabinMat);
+        mir.position.set(type === 'pickup' ? t.len * 0.22 : t.len * 0.13, mirY, mz); this.group.add(mir);
+      }
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(1, 3.5, 7), new THREE.MeshPhongMaterial({ color: 0xe9e9e0, shininess: 40 }));
+      plate.position.set(-t.len / 2 - 0.3, 6, 0); this.group.add(plate);
+      const bumpMat = new THREE.MeshLambertMaterial({ color: 0x1a1d22 });
+      for (const bx of [t.len / 2 - 1, -t.len / 2 + 1]) {
+        const bump = new THREE.Mesh(new THREE.BoxGeometry(4, 5, t.wid + 1), bumpMat);
+        bump.position.set(bx, 5.5, 0); this.group.add(bump);
+      }
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xff3526 });
+      const tlY = type === 'sport' ? 9.5 : 10;
+      for (const hz of [-t.wid / 2 + 4, t.wid / 2 - 4]) {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3, 4), tailMat);
+        tl.position.set(-t.len / 2 - 0.4, tlY, hz); this.group.add(tl);
+      }
     }
 
     const sideDecal = (txt, bg, fg, px, py, w2, h2) => {
@@ -144,32 +169,37 @@ class Car {
       this.bar2.position.set(0, 25, 4); this.group.add(this.bar2);
     }
 
-    for (const hz of [-t.wid / 2 - 0.35, t.wid / 2 + 0.35]) for (const hx of [t.len * 0.16, -t.len * 0.14]) {
-      box(3.4, 1.3, 0.9, chromeMat, hx, 11.5, hz);
+    if (!bike) {
+      for (const hz of [-t.wid / 2 - 0.35, t.wid / 2 + 0.35]) for (const hx of [t.len * 0.16, -t.len * 0.14]) {
+        box(3.4, 1.3, 0.9, chromeMat, hx, 11.5, hz);
+      }
+      box(1.2, 4, t.wid * 0.52, new THREE.MeshPhongMaterial({ color: 0x1c2126, shininess: 70 }), t.len / 2 + 0.3, 8.6, 0);
     }
-    box(1.2, 4, t.wid * 0.52, new THREE.MeshPhongMaterial({ color: 0x1c2126, shininess: 70 }), t.len / 2 + 0.3, 8.6, 0);
-    if (type !== 'pickup') {
+    if (!bike && type !== 'pickup') {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 10, 4), new THREE.MeshLambertMaterial({ color: 0x17191d }));
       ant.position.set(-t.len / 2 + 6, 27, -t.wid / 4); this.group.add(ant);
       const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.7, 6, 5), new THREE.MeshLambertMaterial({ color: 0xd0d3da }));
       antBall.position.set(-t.len / 2 + 6, 32.2, -t.wid / 4); this.group.add(antBall);
     }
-    const exh = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 4, 8), chromeMat);
-    exh.rotation.z = Math.PI / 2;
-    exh.position.set(-t.len / 2 - 1.4, 6.2, type === 'sport' ? t.wid / 4 : -t.wid / 4);
-    this.group.add(exh);
-    const exhCap = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.8, 8), new THREE.MeshPhongMaterial({ color: 0x0d0f12, shininess: 40 }));
-    exhCap.rotation.z = Math.PI / 2; exhCap.position.set(-t.len / 2 - 3.4, 6.2, exh.position.z);
-    this.group.add(exhCap);
+    if (!bike) {
+      const exh = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 4, 8), chromeMat);
+      exh.rotation.z = Math.PI / 2;
+      exh.position.set(-t.len / 2 - 1.4, 6.2, type === 'sport' ? t.wid / 4 : -t.wid / 4);
+      this.group.add(exh);
+      const exhCap = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.8, 8), new THREE.MeshPhongMaterial({ color: 0x0d0f12, shininess: 40 }));
+      exhCap.rotation.z = Math.PI / 2; exhCap.position.set(-t.len / 2 - 3.4, 6.2, exh.position.z);
+      this.group.add(exhCap);
+    }
 
-    const wr = type === 'pickup' ? 5.3 : (type === 'sport' ? 4.1 : 4.6);
-    const wwd = type === 'pickup' ? 4.2 : 3.4;
+    const wr = bike ? 4.8 : (type === 'pickup' ? 5.3 : (type === 'sport' ? 4.1 : 4.6));
+    const wwd = bike ? 1.9 : (type === 'pickup' ? 4.2 : 3.4);
     const wheelGeo = new THREE.CylinderGeometry(wr, wr, wwd, 14);
     const wheelMat = new THREE.MeshPhongMaterial({ color: 0x15171b, shininess: 55 });
-    const rimGeo = new THREE.CylinderGeometry(wr * 0.5, wr * 0.5, wwd + 0.15, 12);
+    const rimGeo = new THREE.CylinderGeometry(wr * (bike ? 0.32 : 0.5), wr * (bike ? 0.32 : 0.5), wwd + 0.15, 12);
     const rimMat = new THREE.MeshPhongMaterial({ color: type === 'sport' ? 0xe8eef4 : 0xc9ced6, shininess: 140, specular: 0xffffff });
     this.wheels = [];
-    for (const [wx, wz] of [[t.len / 2 - 9, -t.wid / 2], [t.len / 2 - 9, t.wid / 2], [-t.len / 2 + 9, -t.wid / 2], [-t.len / 2 + 9, t.wid / 2]]) {
+    const wpos = bike ? [[t.len / 2 - 3, 0], [-t.len / 2 + 3, 0]] : [[t.len / 2 - 9, -t.wid / 2], [t.len / 2 - 9, t.wid / 2], [-t.len / 2 + 9, -t.wid / 2], [-t.len / 2 + 9, t.wid / 2]];
+    for (const [wx, wz] of wpos) {
       const w = new THREE.Mesh(wheelGeo, wheelMat);
       w.add(new THREE.Mesh(rimGeo, rimMat));
       w.rotation.z = Math.PI / 2;
@@ -179,9 +209,11 @@ class Car {
       this.group.add(pivot);
     }
     const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
-    for (const hz of [-t.wid / 2 + 4, t.wid / 2 - 4]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3, 4), hlMat);
-      hl.position.set(t.len / 2 + 0.4, 9, hz); this.group.add(hl);
+    if (!bike) {
+      for (const hz of [-t.wid / 2 + 4, t.wid / 2 - 4]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3, 4), hlMat);
+        hl.position.set(t.len / 2 + 0.4, 9, hz); this.group.add(hl);
+      }
     }
     this.beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.16, depthWrite: false });
     this.beams = new THREE.Group();
@@ -224,7 +256,7 @@ class Car {
 
     for (const w of this.wheels) w.children[0].rotation.x += fwd * dt * 0.25;
     this.wheels[0].rotation.y = dirIn * 0.45;
-    this.wheels[1].rotation.y = dirIn * 0.45;
+    if (this.wheels.length === 4) this.wheels[1].rotation.y = dirIn * 0.45;
   }
 
   updateAI(dt) {
@@ -592,6 +624,21 @@ class Plane {
     const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(27, 1, 6), acc);
     wingStripe.position.set(2, 21.9, 0);
     this.group.add(wingStripe);
+    for (const wz of [-55.4, 55.4]) {
+      const wl = new THREE.Mesh(new THREE.BoxGeometry(8, 10, 2), acc);
+      wl.position.set(2, 25, wz);
+      wl.rotation.y = wz > 0 ? 0.18 : -0.18;
+      this.group.add(wl);
+    }
+    for (const ez of [-28, 28]) {
+      const pyl = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 3), body);
+      pyl.position.set(8, 17.5, ez);
+      this.group.add(pyl);
+    }
+    const tailcone = new THREE.Mesh(new THREE.ConeGeometry(5.6, 12, 10), body);
+    tailcone.rotation.z = Math.PI / 2;
+    tailcone.position.set(-47.5, 26, 0);
+    this.group.add(tailcone);
     for (const ez of [-28, 28]) {
       const eng = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 15, 10), dark);
       eng.rotation.z = Math.PI / 2;
@@ -636,6 +683,20 @@ class Plane {
     this.beacon.position.set(0, 33.5, 0);
     this.group.add(this.beacon);
     this.group.traverse(o => { o.castShadow = false; });
+    this.ghost = false;
+    this.tPos = null; this.tY = 0; this.tAngle = 0;
+    this.vOffset = null;
+    this.flareCd = 3 + Math.random() * 4;
+    this.spot = null; this.spotTarget = null;
+    if (this.police) {
+      this.spotTarget = new THREE.Object3D();
+      this.group.add(this.spotTarget);
+      this.spotTarget.position.set(140, -200, 0);
+      this.spot = new THREE.SpotLight(0xfff3d0, 0, 1400, 0.32, 0.45, 1.2);
+      this.spot.target = this.spotTarget;
+      this.group.add(this.spot);
+      this.spot.position.set(30, 0, 0);
+    }
   }
 
   localOf(p) {
@@ -672,7 +733,16 @@ class Plane {
     this.prevX = this.pos.x;
     this.prevZ = this.pos.z;
     let targetPitch = 0;
-    if (this.manual) {
+    if (this.ghost) {
+      if (this.tPos) {
+        this.pos.lerp(this.tPos, Math.min(1, dt * 6));
+        this.y += (this.tY - this.y) * Math.min(1, dt * 6);
+        let dG = this.tAngle - this.angle;
+        while (dG > Math.PI) dG -= 2 * Math.PI;
+        while (dG < -Math.PI) dG += 2 * Math.PI;
+        this.angle += dG * Math.min(1, dt * 6);
+      }
+    } else if (this.manual) {
       targetPitch = this.manualUpdate(dt);
     } else if (this.phase === 'wait') {
       this.speed = 0;
@@ -690,28 +760,42 @@ class Plane {
       if (this.y >= 560) this.phase = this.police ? 'pursuit' : 'out';
     } else if (this.phase === 'pursuit') {
       const pp = Game.playerPos();
-      const pdx = pp.x - this.pos.x, pdz = pp.z - this.pos.z;
+      const leader = Game.copLeader && Game.copLeader !== this && Game.copLeader.phase === 'pursuit' ? Game.copLeader : null;
+      let tx = pp.x, tz = pp.z, ty = Math.max(260, Math.min(700, (Game.player.jz || 0) + 120));
+      let fireDist = 560;
+      if (leader && this.vOffset) {
+        const off = leader.worldOf(this.vOffset[0], this.vOffset[1]);
+        tx = off.x; tz = off.z; ty = leader.y;
+        fireDist = 400;
+      }
+      const pdx = tx - this.pos.x, pdz = tz - this.pos.z;
       const d = Math.hypot(pdx, pdz) || 1;
       const want = Math.atan2(pdz, pdx);
       let da = want - this.angle;
       while (da > Math.PI) da -= 2 * Math.PI;
       while (da < -Math.PI) da += 2 * Math.PI;
       this.angle += da * Math.min(1, dt * 1.4);
-      this.speed = d > 650 ? 470 : d < 260 ? 280 : 420;
-      const pj = Game.player.jz || 0;
-      const wantY = Math.max(260, Math.min(700, pj + 120));
-      this.y += Math.max(-170, Math.min(170, wantY - this.y)) * dt;
+      this.speed = leader ? leader.speed : (d > 650 ? 470 : d < 260 ? 280 : 420);
+      this.y += Math.max(-170, Math.min(170, ty - this.y)) * dt;
       this.move(dt);
-      targetPitch = wantY - this.y > 5 ? 0.12 : wantY - this.y < -5 ? -0.1 : 0;
+      targetPitch = ty - this.y > 5 ? 0.12 : ty - this.y < -5 ? -0.1 : 0;
+      const pDist = Math.hypot(pp.x - this.pos.x, pp.z - this.pos.z);
       this.shootT -= dt;
-      if (d < 560 && this.shootT <= 0 && !Game.player.deadState && Game.state === 'playing') {
-        this.shootT = Math.max(0.5, 1.35 - Police.wanted * 0.12);
-        const py = Math.min(this.y, Math.max(18, pj + 20));
+      if (pDist < fireDist && this.shootT <= 0 && !Game.player.deadState && Game.state === 'playing') {
+        this.shootT = Math.max(0.5, 1.35 - Police.wanted * 0.12) + (leader ? 0.3 : 0);
+        const py = Math.min(this.y, Math.max(18, (Game.player.jz || 0) + 20));
+        const fdx = pp.x - this.pos.x, fdz = pp.z - this.pos.z;
+        const fd = Math.hypot(fdx, fdz) || 1;
         const sp2 = (Math.random() - 0.5) * 0.3;
         const cs = Math.cos(sp2), sn = Math.sin(sp2);
-        const ux = pdx / d, uz = pdz / d;
+        const ux = fdx / fd, uz = fdz / fd;
         const ndx = ux * cs - uz * sn, ndz = ux * sn + uz * cs;
         Game.shoot(new THREE.Vector3(this.pos.x + Math.cos(this.angle) * 34, 0, this.pos.z + Math.sin(this.angle) * 34), new THREE.Vector3(ndx, 0, ndz), true, 2.5 + Police.wanted, 'minigun', py);
+      }
+      this.flareCd -= dt;
+      if (this.flareCd <= 0 && pDist < 800 && Game.spawnFlare) {
+        this.flareCd = 5 + Math.random() * 4;
+        Game.spawnFlare(this);
       }
       if (Police.wanted < 2) this.phase = 'back';
     } else if (this.phase === 'out') {
@@ -790,7 +874,10 @@ class Plane {
     const onGround = this.y < 2;
     for (const g2 of this.gear) g2.visible = onGround;
     this.beacon.visible = Math.floor(performance.now() / 450) % 2 === 0;
-    if (this.police) this.beacon.material.color.setHex(Math.floor(performance.now() / 300) % 2 ? 0xff2222 : 0x2255ff);
+    if (this.police) {
+      this.beacon.material.color.setHex(Math.floor(performance.now() / 300) % 2 ? 0xff2222 : 0x2255ff);
+      if (this.spot) this.spot.intensity = (!this.ghost && this.phase === 'pursuit' && Game.nightFactor && Game.nightFactor() > 0.45) ? 2.4 : 0;
+    }
   }
 
   manualUpdate(dt) {
@@ -834,4 +921,233 @@ class Plane {
 
 function rwLenSafe(ap) {
   return Math.hypot(ap.rwB.x - ap.rwA.x, ap.rwB.z - ap.rwA.z);
+}
+
+class Boat {
+  constructor(x, z, angle) {
+    this.t = { name: 'Marlin', len: 40, wid: 15, accel: 250, maxF: 470, maxR: -150 };
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.angle = angle; this.vx = 0; this.vz = 0;
+    this.driver = null;
+    this.group = new THREE.Group();
+    const hullMat = new THREE.MeshPhongMaterial({ color: 0xf2f4f6, shininess: 90 });
+    const redMat = new THREE.MeshPhongMaterial({ color: 0xc0392b, shininess: 70 });
+    const deckMat = new THREE.MeshLambertMaterial({ color: 0xc9a86c });
+    const glassMat = new THREE.MeshPhongMaterial({ color: 0x22364e, transparent: true, opacity: 0.5, shininess: 180 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1d22 });
+    const box = (w2, h2, d2, mat, px, py, pz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), mat);
+      m.position.set(px, py, pz); m.castShadow = true; this.group.add(m); return m;
+    };
+    box(30, 8, 13, hullMat, -2, 6, 0);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(6.5, 16, 4), hullMat);
+    bow.rotation.z = -Math.PI / 2; bow.rotation.x = Math.PI / 4;
+    bow.position.set(20, 6, 0);
+    this.group.add(bow);
+    box(29, 2.5, 13.4, redMat, -2, 2.6, 0);
+    box(26, 1.4, 11, deckMat, -2, 10.4, 0);
+    box(1.6, 7, 11, glassMat, 9, 14, 0);
+    box(2, 2.2, 9, hullMat, 7, 14.5, 0);
+    for (const sz of [-3.5, 3.5]) box(5, 2.6, 3.4, darkMat, -8, 12.4, sz);
+    const motor = box(4, 9, 5, darkMat, -19, 8, 0);
+    box(3, 1.6, 2, darkMat, 12, 8, -5.6);
+    box(3, 1.6, 2, darkMat, 12, 8, 5.6);
+    this.shadow = makeBlobShadow(16);
+    this.group.add(this.shadow);
+    this.group.rotation.y = -this.angle;
+  }
+
+  forwardSpd() {
+    const fx = Math.cos(this.angle), fz = Math.sin(this.angle);
+    return this.vx * fx + this.vz * fz;
+  }
+
+  controlPlayer(dt, input) {
+    const fx = Math.cos(this.angle), fz = Math.sin(this.angle);
+    let fwd = this.vx * fx + this.vz * fz;
+    let lat = this.vx * -fz + this.vz * fx;
+    if (input.isDown('KeyW', 'ArrowUp')) fwd += this.t.accel * dt;
+    if (input.isDown('KeyS', 'ArrowDown')) fwd -= (fwd > 30 ? 500 : this.t.accel * 0.6) * dt;
+    fwd = Math.max(this.t.maxR, Math.min(this.t.maxF, fwd));
+    if (!input.isDown('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')) fwd *= Math.pow(0.99, dt * 60);
+    const dirIn = input.isDown('KeyD', 'ArrowRight') ? 1 : (input.isDown('KeyA', 'ArrowLeft') ? -1 : 0);
+    lat *= Math.pow(0.93, dt * 60);
+    const sf = Math.min(1, Math.abs(fwd) / 150);
+    this.angle += dirIn * 1.9 * dt * sf * Math.sign(fwd || 1);
+    const nfx = Math.cos(this.angle), nfz = Math.sin(this.angle);
+    this.vx = nfx * fwd - nfz * lat;
+    this.vz = nfz * fwd + nfx * lat;
+  }
+
+  update(dt) {
+    if (this.driver === 'player') this.controlPlayer(dt, Input);
+    else { this.vx *= Math.pow(0.97, dt * 60); this.vz *= Math.pow(0.97, dt * 60); }
+    const px = this.pos.x, pz = this.pos.z;
+    this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+    if (this.pos.x < WORLD.WATER_X + 30) { this.pos.x = WORLD.WATER_X + 30; this.vx = Math.abs(this.vx) * 0.3; }
+    if (this.pos.x > WORLD.W + 180) { this.pos.x = WORLD.W + 180; this.vx = -Math.abs(this.vx) * 0.3; }
+    if (this.pos.z < 20) { this.pos.z = 20; this.vz = Math.abs(this.vz) * 0.3; }
+    if (this.pos.z > WORLD.H + 180) { this.pos.z = WORLD.H + 180; this.vz = -Math.abs(this.vz) * 0.3; }
+    for (const ap of [WORLD.AIRPORT, WORLD.AIRPORT2]) {
+      if (this.pos.x > ap.x0 - 30 && this.pos.x < ap.x1 + 30 && this.pos.z > ap.z0 - 30 && this.pos.z < ap.z1 + 30) {
+        this.pos.x = px; this.pos.z = pz;
+        this.vx *= -0.35; this.vz *= -0.35;
+      }
+    }
+    const bob = Math.sin(performance.now() / 620 + this.pos.x * 0.013) * 0.3;
+    this.group.position.set(this.pos.x, 0.3 + bob, this.pos.z);
+    this.group.rotation.y = -this.angle;
+    this.group.rotation.z = bob * 0.35;
+  }
+}
+
+class Heli {
+  constructor(x, z, police) {
+    this.police = !!police;
+    this.t = { name: police ? 'VCPD Maverick' : 'Seasparrow', maxF: 330 };
+    this.pos = new THREE.Vector3(x, 0, z);
+    this.angle = 0; this.vx = 0; this.vz = 0;
+    this.y = 0; this.vy = 0;
+    this.driver = null; this.on = false; this.rotSpd = 0;
+    this.group = new THREE.Group();
+    const bodyMat = new THREE.MeshPhongMaterial({ color: this.police ? 0x14213d : 0xf2f4f6, shininess: 100 });
+    const glassMat = new THREE.MeshPhongMaterial({ color: 0x22364e, transparent: true, opacity: 0.55, shininess: 180, specular: 0x99ccff });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1d22 });
+    const box = (w2, h2, d2, mat, px, py, pz) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w2, h2, d2), mat);
+      m.position.set(px, py, pz); m.castShadow = true; this.group.add(m); return m;
+    };
+    box(17, 12, 15, bodyMat, 2, 15, 0);
+    box(6, 9, 13, glassMat, 10.5, 16, 0);
+    box(26, 3, 3, bodyMat, -19, 17, 0);
+    box(3, 9, 2.4, bodyMat, -30, 22, 0);
+    box(10, 2, 2, bodyMat, -28, 17.5, 0);
+    for (const sz of [-5, 5]) {
+      box(1.4, 1.4, 13, darkMat, 2, 6.4, sz);
+      box(9, 1.4, 1.4, darkMat, 6, 5, sz);
+    }
+    box(2, 4, 2, darkMat, 2, 22.5, 0);
+    this.rotor = new THREE.Group();
+    this.rotor.position.set(2, 24.5, 0);
+    for (const ra of [0, Math.PI / 2]) {
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(38, 0.7, 3), darkMat);
+      blade.rotation.y = ra;
+      this.rotor.add(blade);
+    }
+    this.group.add(this.rotor);
+    this.tailRotor = new THREE.Group();
+    this.tailRotor.position.set(-30, 22, 1.6);
+    for (const ra of [0, Math.PI / 2]) {
+      const tb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 10, 1.6), darkMat);
+      tb.rotation.x = ra;
+      this.tailRotor.add(tb);
+    }
+    this.group.add(this.tailRotor);
+    if (this.police) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(17.2, 4, 15.2), new THREE.MeshPhongMaterial({ color: 0xe8edf2, shininess: 60 }));
+      stripe.position.set(2, 12.5, 0); this.group.add(stripe);
+      this.beacon = new THREE.Mesh(new THREE.SphereGeometry(1.4, 6, 5), new THREE.MeshBasicMaterial({ color: 0x2255ff }));
+      this.beacon.position.set(2, 21.8, 0); this.group.add(this.beacon);
+      this.spotTarget = new THREE.Object3D();
+      this.group.add(this.spotTarget);
+      this.spotTarget.position.set(60, -160, 0);
+      this.spot = new THREE.SpotLight(0xfff3d0, 0, 1300, 0.4, 0.5, 1.1);
+      this.spot.target = this.spotTarget;
+      this.spot.position.set(8, 6, 0);
+      this.group.add(this.spot);
+    }
+    this.shadow = makeBlobShadow(11);
+    this.group.add(this.shadow);
+    this.group.rotation.y = -this.angle;
+  }
+
+  controlPlayer(dt, input) {
+    this.on = true;
+    let vy = this.vy;
+    if (input.isDown('Space')) vy += 150 * dt * 4;
+    else if (input.isDown('ShiftLeft', 'ShiftRight')) vy -= 150 * dt * 4;
+    else vy -= 60 * dt;
+    vy = Math.max(-170, Math.min(170, vy));
+    this.vy = vy;
+    const fx = Math.cos(this.angle), fz = Math.sin(this.angle);
+    let fwd = this.vx * fx + this.vz * fz;
+    if (input.isDown('KeyW', 'ArrowUp')) fwd += 190 * dt;
+    if (input.isDown('KeyS', 'ArrowDown')) fwd -= 190 * dt;
+    fwd *= Math.pow(0.985, dt * 60);
+    fwd = Math.max(-140, Math.min(this.t.maxF, fwd));
+    const dirIn = input.isDown('KeyD', 'ArrowRight') ? 1 : (input.isDown('KeyA', 'ArrowLeft') ? -1 : 0);
+    this.angle += dirIn * 1.5 * dt;
+    this.vx = Math.cos(this.angle) * fwd;
+    this.vz = Math.sin(this.angle) * fwd;
+    this.y += this.vy * dt;
+    if (this.y <= 0) { this.y = 0; if (this.vy < 0) this.vy = 0; }
+    this.y = Math.min(900, this.y);
+    this.pos.x += this.vx * dt;
+    this.pos.z += this.vz * dt;
+    this.pos.x = Math.max(60, Math.min(WORLD.W + 300, this.pos.x));
+    this.pos.z = Math.max(60, Math.min(WORLD.H + 300, this.pos.z));
+  }
+
+  aiUpdate(dt) {
+    const pursue = Police.wanted >= 3;
+    const pad = this.police ? { x: WORLD.AIRPORT2.x0 + 330, z: WORLD.AIRPORT2.z1 - 150 } : null;
+    const target = pursue ? Game.playerPos() : pad;
+    if (!target) return;
+    const dx = target.x - this.pos.x, dz = target.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (pursue) {
+      this.on = true;
+      const want = Math.atan2(dz, dx);
+      let da = want - this.angle;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      this.angle += da * Math.min(1, dt * 2);
+      const spd = d > 300 ? 240 : d < 140 ? 60 : 150;
+      this.vx = Math.cos(this.angle) * spd;
+      this.vz = Math.sin(this.angle) * spd;
+      const ty = Math.max(200, Math.min(320, (Game.player.jz || 0) + 170));
+      this.vy = Math.max(-120, Math.min(120, (ty - this.y) * 1.2));
+      this.y = Math.max(0, this.y + this.vy * dt);
+      this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+    } else if (d > 40) {
+      this.on = true;
+      const want = Math.atan2(dz, dx);
+      let da = want - this.angle;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      this.angle += da * Math.min(1, dt * 2);
+      this.vx = Math.cos(this.angle) * 200;
+      this.vz = Math.sin(this.angle) * 200;
+      this.vy = Math.max(-120, Math.min(120, ((pursue ? 260 : 160) - this.y) * 1.2));
+      this.y = Math.max(0, this.y + this.vy * dt);
+      this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+    } else {
+      this.vx = 0; this.vz = 0;
+      this.vy = this.y > 0 ? -60 * dt : 0;
+      this.y = Math.max(0, this.y - 40 * dt);
+      if (this.y === 0) this.on = false;
+    }
+  }
+
+  update(dt) {
+    if (this.driver === 'player') this.controlPlayer(dt, Input);
+    else if (this.police && Game.state === 'playing' && Net.mode !== 'client_joining') this.aiUpdate(dt);
+    else if (this.on) {
+      this.vx *= Math.pow(0.98, dt * 60); this.vz *= Math.pow(0.98, dt * 60);
+      this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+      if (this.y > 0) { this.y = Math.max(0, this.y - 70 * dt); this.vy = -70; } else { this.vy = 0; this.on = false; }
+    }
+    this.rotSpd += (((this.on || this.driver) ? 30 : 0) - this.rotSpd) * Math.min(1, dt * 1.5);
+    this.rotor.rotation.y += this.rotSpd * dt;
+    this.tailRotor.rotation.x += this.rotSpd * dt * 1.6;
+    const tilt = Math.min(0.22, Math.abs(this.vx + this.vz) / 1600);
+    this.group.position.set(this.pos.x, this.y, this.pos.z);
+    this.group.rotation.y = -this.angle;
+    this.group.rotation.z = tilt;
+    if (this.police) {
+      if (this.beacon) this.beacon.material.color.setHex(Math.floor(performance.now() / 300) % 2 ? 0xff2222 : 0x2255ff);
+      if (this.spot) this.spot.intensity = (!this.driver && this.on && Game.nightFactor && Game.nightFactor() > 0.45) ? 2.8 : 0;
+    }
+    this.shadow.position.y = -this.y + 0.1;
+  }
 }

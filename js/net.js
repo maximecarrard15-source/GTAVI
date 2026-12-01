@@ -261,6 +261,7 @@ const Net = {
           this.remotes.delete(id);
         }
       }
+      if (d.pv) this.syncPlanes(d.pv);
       Police.wanted = d.w;
       Game.dirtyHUD = true;
       Game.dayT = d.d;
@@ -395,7 +396,8 @@ const Net = {
       sm: Missions.startMarker.visible ? this.packM(Missions.startMarker) : null,
       mk: Missions.marker.visible ? this.packM(Missions.marker) : null,
       sp: this.packM(Game.sprayMarker), hp2: this.packM(Game.hospitalMarker),
-      fc: (Police.foots || []).filter(f => !f.dead).slice(0, 8).map(f => ({ x: +f.pos.x.toFixed(1), z: +f.pos.z.toFixed(1), a: +f.angle.toFixed(2) }))
+      fc: (Police.foots || []).filter(f => !f.dead).slice(0, 8).map(f => ({ x: +f.pos.x.toFixed(1), z: +f.pos.z.toFixed(1), a: +f.angle.toFixed(2) })),
+      pv: (Game.planes || []).map(p => [+p.pos.x.toFixed(0), +p.pos.z.toFixed(0), +p.y.toFixed(0), +p.angle.toFixed(2), p.police ? 1 : 0])
     };
     this.broadcast(base);
     for (const conn of this.conns) {
@@ -407,6 +409,31 @@ const Net = {
         .map(o => ({ x: +o.p.pos.x.toFixed(1), z: +o.p.pos.z.toFixed(1), a: +o.p.angle.toFixed(2) }));
       try { conn.send({ t: 'peds', l: near }); } catch (e) {}
     }
+  },
+
+  syncPlanes(pv) {
+    if (!Game.planes) return;
+    if (!this._planesSynced) {
+      this._planesSynced = true;
+      for (const pl of Game.planes) Game.group.remove(pl.group);
+      Game.planes = [];
+    }
+    while (Game.planes.length < pv.length) {
+      const i = Game.planes.length;
+      const gp = new Plane(i, pv[i][4] === 1);
+      gp.ghost = true;
+      gp.phase = 'ghost';
+      Game.planes.push(gp);
+      Game.group.add(gp.group);
+    }
+    pv.forEach((p, i) => {
+      const gp = Game.planes[i];
+      if (!gp) return;
+      gp.tPos = gp.tPos || new THREE.Vector3();
+      gp.tPos.set(p[0], 0, p[1]);
+      gp.tY = p[2];
+      gp.tAngle = p[3];
+    });
   },
 
   packM(marker) {

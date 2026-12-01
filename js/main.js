@@ -81,6 +81,31 @@ const Game = {
       this.planes.push(plane);
       this.group.add(plane.group);
     }
+    this.copLeader = this.planes[3];
+    this.planes[4].vOffset = [-85, -55];
+    this.planes[5].vOffset = [-85, 55];
+
+    this.boats = [];
+    const boatSpots = [[WORLD.WATER_X + 170, 1450, -Math.PI / 2], [WORLD.WATER_X + 190, 2900, -Math.PI / 2], [WORLD.WATER_X + 170, 4250, -Math.PI / 2], [6300, 5050, Math.PI], [6250, 780, -Math.PI / 2]];
+    for (const bs of boatSpots) {
+      const b = new Boat(bs[0], bs[1], bs[2]);
+      this.boats.push(b);
+      this.group.add(b.group);
+    }
+
+    this.helis = [];
+    const civHeli = new Heli(5860, 5320, false);
+    const copHeli = new Heli(WORLD.AIRPORT2.x0 + 330, WORLD.AIRPORT2.z1 - 150, true);
+    this.helis.push(civHeli, copHeli);
+    this.group.add(civHeli.group); this.group.add(copHeli.group);
+
+    this.flares = [];
+    const fc = document.createElement('canvas'); fc.width = 64; fc.height = 64;
+    const fg = fc.getContext('2d');
+    const fgr = fg.createRadialGradient(32, 32, 2, 32, 32, 32);
+    fgr.addColorStop(0, 'rgba(255,220,140,1)'); fgr.addColorStop(0.4, 'rgba(255,170,60,0.55)'); fgr.addColorStop(1, 'rgba(255,140,40,0)');
+    fg.fillStyle = fgr; fg.fillRect(0, 0, 64, 64);
+    this.flareTex = new THREE.CanvasTexture(fc);
 
     const mk = (color) => new THREE.Mesh(
       new THREE.CylinderGeometry(18, 18, 50, 12),
@@ -228,7 +253,7 @@ const Game = {
       }
       const d = Math.hypot(x - this.playerPos().x, z - this.playerPos().z);
       if (d < 350 || d > 1700) continue;
-      const types = ['sedan', 'sedan', 'sport', 'taxi', 'pickup'];
+      const types = ['sedan', 'sedan', 'sport', 'taxi', 'pickup', 'moto'];
       const car = new Car(types[Math.floor(Math.random() * types.length)], x, z, angle);
       car.driver = 'ai';
       car.dir = di !== 0 ? (di > 0 ? 0 : 2) : (dj > 0 ? 1 : 3);
@@ -251,7 +276,7 @@ const Game = {
       let clash = false;
       for (const c of this.cars) if (Math.hypot(c.pos.x - x, c.pos.z - z) < 90) { clash = true; break; }
       if (clash) continue;
-      const types = ['sedan', 'sedan', 'pickup', 'taxi', 'sport'];
+      const types = ['sedan', 'sedan', 'pickup', 'taxi', 'sport', 'moto', 'velo'];
       const car = new Car(types[Math.floor(Math.random() * types.length)], x, z, onX ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2));
       car.driver = null;
       this.addCar(car);
@@ -458,6 +483,8 @@ const Game = {
   tryEnterExit() {
     const f = Input.isDown('KeyF', 'Enter');
     if (f && !this.prevF) {
+      if (this.player.heli) { this.dismountHeli(); this.prevF = f; return; }
+      if (this.player.boat) { this.exitBoat(); this.prevF = f; return; }
       if (this.player.car) {
         if (Net.mode === 'client') { Net.clientEnterExit('exit'); this.prevF = f; return; }
       } else {
@@ -469,6 +496,10 @@ const Game = {
         } else {
           const plane = this.nearestPlane();
           if (plane) { this.mountPlane(plane); this.prevF = f; return; }
+          const heli = this.nearestHeli();
+          if (heli) { this.mountHeli(heli); this.prevF = f; return; }
+          const boat = this.nearestBoat();
+          if (boat) { this.boardBoat(boat); this.prevF = f; return; }
           const door = this.nearestDoor();
           if (door) { this.enterInterior(door); this.prevF = f; return; }
         }
@@ -908,6 +939,8 @@ const Game = {
     for (const pl of this.planes || []) blip(pl.pos.x, pl.pos.z, pl.police ? (Math.floor(performance.now() / 300) % 2 ? '#ff4040' : '#4d7dff') : '#e8e8e8', 3);
     blip(City.spray.x, City.spray.z, '#39c0ff');
     blip(City.hospital.x, City.hospital.z, '#ffffff');
+    for (const b of this.boats || []) blip(b.pos.x, b.pos.z, '#37d6d0', 2.6);
+    for (const h of this.helis || []) blip(h.pos.x, h.pos.z, h.police ? '#ff4444' : '#ffa726', 3);
     for (const pk of this.pickups) blip(pk.pos.x, pk.pos.z, '#7be08a', 2.4);
     blip(px, pz, '#ffffff', 4.4);
     g.strokeStyle = '#ffffff'; g.lineWidth = 2;
@@ -962,7 +995,19 @@ const Game = {
       if (this.player.car) Sound.setEngine(Math.min(1, Math.abs(this.player.car.forwardSpd()) / this.player.car.t.maxF), true);
       else Sound.setEngine(0, false);
       if (Input.isDown('KeyH')) Sound.horn();
-      if (!this.player.car) {
+      if (this.player.boat) {
+        const b2 = this.player.boat;
+        this.player.pos.set(b2.pos.x, 0, b2.pos.z);
+        this.player.angle = b2.angle;
+        this.player.jz = 0; this.player.jv = 0;
+        if (this.player.health <= 0) this.wasted();
+      } else if (this.player.heli) {
+        const h2 = this.player.heli;
+        this.player.pos.set(h2.pos.x, 0, h2.pos.z);
+        this.player.angle = h2.angle;
+        this.player.jz = h2.y; this.player.jv = 0;
+        if (this.player.health <= 0) this.wasted();
+      } else if (!this.player.car) {
         this.updatePlayerWalk(dt);
         this.interiorLogic(dt);
         if (this.player.health <= 0) this.wasted();
@@ -975,6 +1020,9 @@ const Game = {
       }
       if (this.player.car && this.player.health <= 0) this.wasted();
       this.updatePlanes(dt);
+      this.updateBoats(dt);
+      this.updateHelis(dt);
+      this.updateFlares(dt);
       this.updateCamera(dt);
       this.updateHUD();
       this.dirtyHUD = true;
@@ -982,7 +1030,7 @@ const Game = {
       this.updateNav();
       if (this.player.group) {
         this.player.group.rotation.y = -this.player.angle;
-        this.player.group.visible = !this.player.car && this.camMode !== 1;
+        this.player.group.visible = !this.player.car && !this.player.boat && !this.player.heli && this.camMode !== 1;
       }
       this.updateCrosshair();
     } else if (this.state === 'playing' && this.player.deadState) {
@@ -1000,10 +1048,105 @@ const Game = {
     if (el && el.style.display !== (on ? 'block' : 'none')) el.style.display = on ? 'block' : 'none';
   },
 
+  nearestHeli() {
+    let best = null, bd = 85;
+    for (const h of this.helis || []) {
+      if (h.y > 4 || h.driver) continue;
+      const d = Math.hypot(h.pos.x - this.player.pos.x, h.pos.z - this.player.pos.z);
+      if (d < bd) { bd = d; best = h; }
+    }
+    return best;
+  },
+
+  mountHeli(h) {
+    this.player.heli = h;
+    h.driver = 'player';
+    h.on = true;
+    this.player.jz = h.y;
+    this.player.jv = 0;
+    this.toast('Hélico ! Espace : monter — Maj : descendre — W/S : avancer — A/D : tourner — F : descendre.');
+  },
+
+  dismountHeli() {
+    const h = this.player.heli;
+    if (!h) return;
+    h.driver = null;
+    this.player.heli = null;
+    this.player.jz = Math.max(0, h.y);
+    this.player.jv = 0;
+    this.toast(h.y > 10 ? 'Tu sautes de l\'hélico !' : 'Descendu de l\'hélico.');
+  },
+
+  nearestBoat() {
+    let best = null, bd = 90;
+    for (const b of this.boats || []) {
+      if (b.driver) continue;
+      const d = Math.hypot(b.pos.x - this.player.pos.x, b.pos.z - this.player.pos.z);
+      if (d < bd) { bd = d; best = b; }
+    }
+    return best;
+  },
+
+  boardBoat(b) {
+    this.player.boat = b;
+    b.driver = 'player';
+    Sound.startEngine();
+    this.toast('Bateau ! W/S : gaz — A/D : tourner — F : accoster et descendre.');
+  },
+
+  exitBoat() {
+    const b = this.player.boat;
+    if (!b) return;
+    b.driver = null;
+    this.player.boat = null;
+    Sound.stopEngine();
+    const side = new THREE.Vector3(Math.cos(b.angle), 0, Math.sin(b.angle)).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    this.player.pos.copy(b.pos).add(side.multiplyScalar(22));
+    City.clampToLand(this.player.pos, 8);
+    this.toast('Tu accostes.');
+  },
+
+  updateBoats(dt) {
+    for (const b of this.boats || []) b.update(dt);
+  },
+
+  updateHelis(dt) {
+    for (const h of this.helis || []) h.update(dt);
+  },
+
+  spawnFlare(pl) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(2, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true }));
+    m.position.set(pl.pos.x, pl.y + 18, pl.pos.z);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flareTex, color: 0xffb040, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    glow.scale.set(30, 30, 1);
+    m.add(glow);
+    this.group.add(m);
+    this.flares.push({ m, vx: -Math.cos(pl.angle) * 70 + (Math.random() - 0.5) * 50, vz: -Math.sin(pl.angle) * 70 + (Math.random() - 0.5) * 50, vy: -10, life: 4.5 });
+    Sound.shot();
+  },
+
+  updateFlares(dt) {
+    for (let i = (this.flares || []).length - 1; i >= 0; i--) {
+      const f = this.flares[i];
+      f.life -= dt;
+      f.vy -= 55 * dt;
+      f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt;
+      f.m.material.opacity = Math.max(0, Math.min(1, f.life)) * (0.7 + Math.random() * 0.3);
+      const gl = f.m.children[0];
+      if (gl) gl.material.opacity = f.m.material.opacity;
+      if (f.life <= 0 || f.m.position.y <= 1) { this.group.remove(f.m); this.flares.splice(i, 1); }
+    }
+  },
+
   updatePlanes(dt) {
     if (!this.planes) return;
     const r = Input.isDown('KeyR');
-    if (r && !this.prevR && this.player.plane && this.state === 'playing' && !this.player.deadState) {
+    if (Net.mode === 'client' && r && !this.prevR && this.player.plane && !this._pilotWarnT) {
+      this._pilotWarnT = true;
+      this.toast('Seul l\'hôte peut piloter les avions — embarque et profite du vol !');
+      setTimeout(() => { this._pilotWarnT = false; }, 4000);
+    }
+    if (r && !this.prevR && Net.mode !== 'client' && this.player.plane && this.state === 'playing' && !this.player.deadState) {
       const pl = this.player.plane;
       if (this.player.pilot === pl) {
         pl.resumeAI();
@@ -1059,7 +1202,7 @@ const Game = {
     const jump = Input.isDown('Space');
     if (jump && !this.prevSpace) {
       if (this.player.plane && !this.player.pilot) this.dismountPlane();
-      else if ((this.player.jz || 0) <= 0) this.player.jv = 250;
+      else if (!this.player.boat && !this.player.heli && (this.player.jz || 0) <= 0) this.player.jv = 250;
     }
     this.prevSpace = jump;
     if (this.player.plane) {
@@ -1088,7 +1231,7 @@ const Game = {
     }
     this.player.jz = Math.max(0, (this.player.jz || 0) + (this.player.jv || 0) * dt);
     this.player.jv = this.player.jz > 0 ? (this.player.jv || 0) - 720 * dt : 0;
-    const pilot = this.player.plane && this.player.pilot;
+    const pilot = (this.player.plane && this.player.pilot) || this.player.heli || this.player.boat;
     const move = pilot ? 0 : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
     const strafe = pilot ? 0 : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
     const sprint = !pilot && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
