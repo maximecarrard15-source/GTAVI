@@ -20,6 +20,18 @@ const Police = {
 
   clear() { this.wanted = 0; this.heat = 0; this.bustT = 0; Game.dirtyHUD = true; },
 
+  addStar() {
+    if (this.wanted >= this.STARS.length - 1) {
+      this.heat = this.STARS[this.STARS.length - 1] + 1;
+    } else {
+      this.heat = this.STARS[this.wanted + 1] + 0.5;
+      this.wanted++;
+    }
+    this.sight = 0;
+    Game.dirtyHUD = true;
+    Game.toast('⭐ Niveau de recherche augmenté !');
+  },
+
   randomRoadSpot(maxDist) {
     for (let i = 0; i < 24; i++) {
       const x = WORLD.Xs[Math.floor(Math.random() * WORLD.Xs.length)];

@@ -596,6 +596,8 @@ class Plane {
     this.manual = false;
     this.bank = 0;
     this.shootT = 0;
+    this.hp = this.police ? 55 : 100;
+    this.dead = false;
     this.group = new THREE.Group();
     this.group.rotation.order = 'YXZ';
     const body = new THREE.MeshPhongMaterial({ color: 0xffffff, map: makeFuselageTexture(0xf2f4f6, this.livery, this.police), shininess: 110, specular: 0xbbccdd });
@@ -728,6 +730,28 @@ class Plane {
     this.pos.z += Math.sin(this.angle) * this.speed * dt;
   }
 
+  hitBy(dmg) {
+    if (this.ghost || this.dead) return;
+    this.hp -= dmg;
+    if (this.hp <= 0) {
+      this.dead = true;
+      this.phase = 'downed';
+      Game.toast('\ud83d\ude80 Avion de la VCPD abattu !');
+      Police.crime(2);
+    }
+  }
+
+  resetAtBase() {
+    const ap = this.ap;
+    this.dead = false;
+    this.hp = this.police ? 55 : 100;
+    this.pos.set(ap.rwA.x, 0, ap.rwA.z);
+    this.angle = Math.atan2(ap.rwB.z - ap.rwA.z, ap.rwB.x - ap.rwA.x);
+    this.speed = 0; this.y = 0; this.pitch = 0; this.bank = 0;
+    this.phase = 'wait'; this.phaseT = 18; this.turnT = 0;
+    if (Game.player.pilot === this) Game.player.pilot = null;
+  }
+
   update(dt) {
     const ap = this.ap;
     this.prevX = this.pos.x;
@@ -744,6 +768,19 @@ class Plane {
       }
     } else if (this.manual) {
       targetPitch = this.manualUpdate(dt);
+    } else if (this.phase === 'downed') {
+      this.speed = Math.max(160, this.speed - 40 * dt);
+      this.y -= (170 + this.speed * 0.35) * dt;
+      this.move(dt);
+      this.angle += dt * 1.1;
+      targetPitch = -0.45;
+      if (Math.random() < dt * 6) Game.sparks(new THREE.Vector3(this.pos.x, this.y + 26, this.pos.z), 3, 0x666677);
+      if (this.y <= 0) {
+        this.y = 0;
+        Game.explosion(new THREE.Vector3(this.pos.x, 0, this.pos.z), true);
+        if (Game.player.plane === this) { Game.player.plane = null; Game.player.pilot = null; Game.player.jz = 0; Game.player.jv = 0; Game.player.parachute = false; }
+        this.resetAtBase();
+      }
     } else if (this.phase === 'wait') {
       this.speed = 0;
       this.phaseT -= dt;

@@ -95,6 +95,21 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   monter, `Maj` : descendre. Rappuie sur `R` (ou saute) pour rendre le contrôle :
   le pilote automatique reprend et ramène l'avion à l'aéroport tout seul.
   Tu peux aussi rester simplement passager pendant que l'IA vole.
+- **Mitrailleuse de bord** : à bord de n'importe quel avion civil, **clic
+  gauche** pour tirer avec la mitrailleuse de l'avion (cadence élevée, munitions
+  infinies) — **riposte aux avions de la VCPD** ! Une assistance de visée
+  discrète oriente les rafales vers l'avion de police le plus proche devant toi.
+- **Avions de police abattables** : leurs avions ont des points de vie —
+  mitrailleuse de bord, sniper ou autre arme (les balles touchent l'avion si
+  ton tir est à son altitude) : à terre il part en vrille, fume, **explose au
+  sol** puis se réapprovisionne à sa base 18 s plus tard.
+- **Parachute** : saute de l'avion (ou de l'hélico) en altitude et un parachute
+  se déploie automatiquement — chute lente et pilotable, atterrissage en douceur
+  garanti.
+- **Commande `/etoile`** : dans le tchat (`T`), `/etoile` ajoute une étoile de
+  recherche — **réservée à l'hôte** en multijoueur, avec ciblage :
+  `/etoile Pseudo` donne l'étoile au joueur nommé (liste des connectés affichée
+  si le pseudo est introuvable). En solo, elle s'applique à toi.
 - **Textures d'avions retravaillées** : fuselages peints par texture procédurale
   (rangées de hublots avec reflets, bande décorative, portes encadrées, panneaux
   de rivets, capot anti-reflet du cockpit) + logos ronds sur la dérive.

@@ -413,6 +413,16 @@ const Game = {
           const pp = this.playerPos();
           if (Math.hypot(pp.x - nx, pp.z - nz) < 10 && Math.abs((this.player.jz || 0) - b.m.position.y) < 45) { this.player.damage(b.dmg); this.dirtyHUD = true; hit = true; }
         }
+        if (!hit && Net.mode !== 'client') {
+          for (const apl of this.planes) {
+            if (!apl.police || apl.dead) continue;
+            if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - b.m.position.y) < 42) {
+              apl.hitBy(b.dmg);
+              this.sparks(new THREE.Vector3(nx, apl.y + 20, nz), 4, 0xc33);
+              hit = true; break;
+            }
+          }
+        }
         if (!hit && Missions.targetPed && Missions.state === 'running' && !Missions.targetPed.dead && Missions.targetPed.pos.distanceTo(new THREE.Vector3(nx, 0, nz)) < 12) {
           Missions.targetPed.die(false);
           this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33);
@@ -537,6 +547,14 @@ const Game = {
 
   playerShoot() {
     if (this.player.deadState || Net.chatOpen) return;
+    if (this.player.plane) {
+      const cdP = this.player.shootCd;
+      this.player.shootCd -= 1 / 60;
+      if (!Input.mouse.down || cdP > 0) return;
+      this.player.shootCd = 0.16;
+      this.planeGun();
+      return;
+    }
     const w = this.player.weaponDef;
     const cd = this.player.shootCd;
     this.player.shootCd -= 1 / 60;
@@ -552,6 +570,7 @@ const Game = {
       return;
     }
     const pellets = w.pellets || 1;
+    const airY = this.player.heli ? this.player.heli.y + 20 : undefined;
     for (let pi = 0; pi < pellets; pi++) {
       let pr = ray;
       if (pi > 0) {
@@ -559,10 +578,39 @@ const Game = {
         const c2 = Math.cos(sp), s2 = Math.sin(sp);
         pr = new THREE.Vector3(ray.x * c2 - ray.z * s2, 0, ray.x * s2 + ray.z * c2);
       }
-      this.shoot(from.clone().add(pr.clone().normalize().multiplyScalar(16)), pr, false, w.dmg, this.player.weapon);
+      this.shoot(from.clone().add(pr.clone().normalize().multiplyScalar(16)), pr, false, w.dmg, this.player.weapon, airY);
     }
     Police.crime(0.15);
     for (const pd of this.peds) pd.scare(this.playerPos().x, this.playerPos().z);
+  },
+
+  planeGun() {
+    const pl = this.player.plane;
+    const fw = new THREE.Vector3(Math.cos(pl.angle), 0, Math.sin(pl.angle));
+    const from = pl.pos.clone().add(fw.clone().multiplyScalar(46));
+    const by = pl.y + 26;
+    let dir = fw.clone();
+    if (Net.mode !== 'client') {
+      let best = null, bd = 950;
+      for (const ep of this.planes) {
+        if (!ep.police || ep.dead) continue;
+        const dx = ep.pos.x - pl.pos.x, dz = ep.pos.z - pl.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 40 || d > bd) continue;
+        if ((dx / d) * fw.x + (dz / d) * fw.z < 0.8) continue;
+        bd = d; best = ep;
+      }
+      if (best) {
+        const t = bd / 1150;
+        const lx = best.pos.x + (best.pos.x - best.prevX) * 60 * t;
+        const lz = best.pos.z + (best.pos.z - best.prevZ) * 60 * t;
+        dir = new THREE.Vector3(lx - from.x, 0, lz - from.z).normalize();
+      }
+    }
+    const sp = (Math.random() - 0.5) * 0.05;
+    const cs = Math.cos(sp), sn = Math.sin(sp);
+    dir = new THREE.Vector3(dir.x * cs - dir.z * sn, 0, dir.x * sn + dir.z * cs);
+    this.shoot(from, dir, false, 7, 'minigun', by);
   },
 
   aimRay() {
@@ -1074,7 +1122,13 @@ const Game = {
     this.player.heli = null;
     this.player.jz = Math.max(0, h.y);
     this.player.jv = 0;
-    this.toast(h.y > 10 ? 'Tu sautes de l\'hélico !' : 'Descendu de l\'hélico.');
+    if (h.y > 60) {
+      this.player.parachute = true;
+      this.player.jv = -20;
+      this.toast('🪂 Parachute déployé !');
+    } else {
+      this.toast(h.y > 10 ? 'Tu sautes de l\'hélico !' : 'Descendu de l\'hélico.');
+    }
   },
 
   nearestBoat() {
@@ -1194,7 +1248,13 @@ const Game = {
     }
     this.player.jv = 60;
     if (surf === null) this.player.jz = Math.max(0, pl.y);
-    this.toast(pl.y > 10 ? "Saut de l'avion !" : "Descendu de l'avion.");
+    if (pl.y > 60) {
+      this.player.parachute = true;
+      this.player.jv = -20;
+      this.toast('\ud83e\udea2 Parachute d\u00e9ploy\u00e9 ! Dirige-toi pendant la descente.');
+    } else {
+      this.toast(pl.y > 10 ? "Saut de l'avion !" : "Descendu de l'avion.");
+    }
   },
 
   updatePlayerWalk(dt) {
@@ -1230,13 +1290,43 @@ const Game = {
       }
     }
     this.player.jz = Math.max(0, (this.player.jz || 0) + (this.player.jv || 0) * dt);
-    this.player.jv = this.player.jz > 0 ? (this.player.jv || 0) - 720 * dt : 0;
+    if (this.player.parachute) {
+      this.player.jv = Math.max(-75, (this.player.jv || 0) - 720 * dt);
+      if (this.player.jz <= 0) { this.player.parachute = false; this.player.jv = 0; this.toast('🪂 Atterrissage en douceur !'); }
+    } else {
+      this.player.jv = this.player.jz > 0 ? (this.player.jv || 0) - 720 * dt : 0;
+    }
+    if (!this.paraMesh) {
+      const pg = new THREE.Group();
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(11, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshPhongMaterial({ color: 0xff5533, side: THREE.DoubleSide, shininess: 30 })
+      );
+      pg.add(canopy);
+      const half = new THREE.Mesh(
+        new THREE.SphereGeometry(11.1, 12, 6, Math.PI, Math.PI / 2, 0, Math.PI / 2),
+        new THREE.MeshPhongMaterial({ color: 0xf2f4f6, side: THREE.DoubleSide, shininess: 30 })
+      );
+      pg.add(half);
+      const cordMat = new THREE.MeshLambertMaterial({ color: 0x22262b });
+      for (const sx of [-8, 8]) {
+        const cord = new THREE.Mesh(new THREE.BoxGeometry(0.4, 17, 0.4), cordMat);
+        cord.position.set(sx, -8.5, 0);
+        pg.add(cord);
+      }
+      pg.position.y = 31;
+      pg.visible = false;
+      this.player.group.add(pg);
+      this.paraMesh = pg;
+    }
+    this.paraMesh.visible = !!this.player.parachute;
+    if (this.player.parachute) this.paraMesh.rotation.y += dt * 0.6;
     const pilot = (this.player.plane && this.player.pilot) || this.player.heli || this.player.boat;
     const move = pilot ? 0 : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
     const strafe = pilot ? 0 : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
     const sprint = !pilot && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
-    const inWater = this.player.pos.x > WORLD.WATER_X && !this.player.boat;
-    const spd = inWater ? 90 : (sprint ? 280 : 150);
+    const inWater = this.player.pos.x > WORLD.WATER_X && !this.player.boat && (this.player.jz || 0) < 2;
+    const spd = inWater ? 90 : (this.player.parachute ? 110 : (sprint ? 280 : 150));
     if (move !== 0 || strafe !== 0) {
       const fx = Math.cos(Input.look.yaw), fz = Math.sin(Input.look.yaw);
       const rx = -Math.sin(Input.look.yaw), rz = Math.cos(Input.look.yaw);

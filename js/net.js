@@ -577,8 +577,26 @@ const Net = {
       this.system('Usage : /time set day | night | <0-24>');
       return true;
     }
+    if (parts[0] === 'etoile' || parts[0] === 'star') {
+      if (this.mode === 'client') { this.system("Seul l'hôte peut utiliser /etoile."); return true; }
+      const name = parts.slice(1).join(' ');
+      if (name) {
+        let found = null;
+        for (const [, rp] of this.remotes) {
+          if ((rp.name || '').toLowerCase() === name.toLowerCase()) { found = rp; break; }
+        }
+        if (!found) { this.system('Joueur introuvable : ' + name + ' — invités connectés : ' + ([...this.remotes.values()].map(r => r.name).join(', ') || 'aucun')); return true; }
+        Police.addStar();
+        this.system('⭐ +1 étoile pour ' + found.name + ' !');
+        try { this.broadcast({ t: 'ev', k: 'chat', n: 'VCPD', m: '⭐ ' + found.name + ' est maintenant plus recherché !' }); } catch (e) {}
+      } else {
+        Police.addStar();
+        this.system('⭐ +1 étoile !');
+      }
+      return true;
+    }
     if (parts[0] === 'help') {
-      this.system('Commandes : /time set day|night|<0-24>');
+      this.system('Commandes : /time set day|night|<0-24> — /etoile [pseudo] (hôte seulement)');
       return true;
     }
     this.system('Commande inconnue : /' + parts[0] + ' — essaie /help');
