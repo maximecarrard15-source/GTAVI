@@ -71,6 +71,11 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   `1`/`2`/`3`/`4`/`5` pour changer d'arme ; caisses d'armes dissimulées dans les
   bâtiments visitables (chaque intérieur contient un type d'arme, réapprovisionnable
   après cooldown).
+- **Tirs en 3D** : à pied, en voiture, en hélico ou à bord d'un avion, les balles
+  volent en vraie 3D — vise à la souris pour tirer horizontalement mais aussi
+  **vers le haut ou vers le bas** (abats les avions, touche les piétons et
+  véhicules à leur hauteur, impacts au sol et sur les façades à la bonne
+  altitude).
 - **Saut** : `Espace` à pied pour sauter.
 - **Sprint** : `Maj` à pied pour courir presque deux fois plus vite.
 - **Anti-scintillement en altitude** : les couches du sol (trottoirs, routes,
@@ -142,6 +147,8 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   décolle, te poursuit dans les airs et t'éclaire avec son **projecteur la nuit**.
 - **Motos et vélos** : la Viper 900 et le BMX Vice roulent dans le trafic et sont
   garés un peu partout (toutes volables, 2 roues, cadres/tanks/guidons détaillés).
+  Chaque deux-roues du trafic a son **pilote casqué à bord** — et quand tu voles
+  une moto, il est éjecté et devient un **piéton qui s'enfuit à pied**.
 - **5 missions** : Livraison Express, Vice Rush (course à checkpoints),
   Chasseur de primes, Contrebande et **Livraison Aérienne** — monte dans un avion
   et traverse **4 anneaux dorés géants** suspendus au-dessus de la ville (l'anneau

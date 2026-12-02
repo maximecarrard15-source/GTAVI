@@ -80,6 +80,30 @@ class Car {
       }
       const tailB = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2, 2), new THREE.MeshBasicMaterial({ color: 0xff3526 }));
       tailB.position.set(-t.len / 2 - 0.4, 11, 0); this.group.add(tailB);
+      const rider = new THREE.Group();
+      const rShirt = new THREE.MeshLambertMaterial({ color: [0xe75480, 0x30c5c0, 0xf2a541, 0x7e57c2, 0x2d6b4f][Math.floor(Math.random() * 5)] });
+      const rSkin = new THREE.MeshLambertMaterial({ color: [0xe8b48a, 0xc98a5e, 0x8a5a3a][Math.floor(Math.random() * 3)] });
+      const rPants = new THREE.MeshLambertMaterial({ color: [0x22304a, 0x3a3f47, 0x59422e][Math.floor(Math.random() * 3)] });
+      const rTorso = new THREE.Mesh(new THREE.BoxGeometry(6.6, 9, 4.4), rShirt);
+      rTorso.position.set(-t.len * 0.02, 19, 0); rTorso.rotation.x = 0.22; rider.add(rTorso);
+      const rHead = new THREE.Mesh(new THREE.SphereGeometry(2.9, 10, 8), rSkin);
+      rHead.position.set(t.len * 0.03, 24.6, 0); rider.add(rHead);
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), darkMat);
+      helmet.position.set(t.len * 0.03, 25, 0); rider.add(helmet);
+      const rArmGeo = new THREE.BoxGeometry(2.2, 8, 2.2);
+      rArmGeo.translate(0, -4, 0);
+      for (const az of [-3.2, 3.2]) {
+        const arm = new THREE.Mesh(rArmGeo, rShirt);
+        arm.position.set(t.len * 0.1, 22.5, az); arm.rotation.x = 1.0; rider.add(arm);
+      }
+      const rLegGeo = new THREE.BoxGeometry(2.6, 8, 3);
+      rLegGeo.translate(0, -4, 0);
+      for (const az of [-2.4, 2.4]) {
+        const leg = new THREE.Mesh(rLegGeo, rPants);
+        leg.position.set(-t.len * 0.05, 15.5, az); leg.rotation.x = 0.55; rider.add(leg);
+      }
+      this.rider = rider;
+      this.group.add(rider);
     } else if (type === 'sport') {
       box(t.len, 8.5, t.wid, this.bodyMat, 0, 7.6, 0);
       const hood = box(t.len * 0.46, 3.2, t.wid * 0.97, this.bodyMat, t.len * 0.26, 12, 0); hood.rotation.z = 0.06;
@@ -322,6 +346,7 @@ class Car {
     this.group.rotation.y = -this.angle;
     const tilt = Math.max(-0.12, Math.min(0.12, (this.vx * -Math.sin(this.angle) + this.vz * Math.cos(this.angle)) * 0.0004));
     this.group.rotation.z = -tilt;
+    if (this.rider) this.rider.visible = this.driver === 'ai';
   }
 
   damage(d, byPlayer) {
@@ -822,12 +847,15 @@ class Plane {
         this.shootT = Math.max(0.5, 1.35 - Police.wanted * 0.12) + (leader ? 0.3 : 0);
         const py = Math.min(this.y, Math.max(18, (Game.player.jz || 0) + 20));
         const fdx = pp.x - this.pos.x, fdz = pp.z - this.pos.z;
+        const fdy = ((Game.player.jz || 0) + 14) - py;
         const fd = Math.hypot(fdx, fdz) || 1;
+        const fl = Math.hypot(fdx, fdy, fdz) || 1;
         const sp2 = (Math.random() - 0.5) * 0.3;
         const cs = Math.cos(sp2), sn = Math.sin(sp2);
         const ux = fdx / fd, uz = fdz / fd;
         const ndx = ux * cs - uz * sn, ndz = ux * sn + uz * cs;
-        Game.shoot(new THREE.Vector3(this.pos.x + Math.cos(this.angle) * 34, 0, this.pos.z + Math.sin(this.angle) * 34), new THREE.Vector3(ndx, 0, ndz), true, 2.5 + Police.wanted, 'minigun', py);
+        const ndy = fdy / fl + (Math.random() - 0.5) * 0.06;
+        Game.shoot(new THREE.Vector3(this.pos.x + Math.cos(this.angle) * 34, py, this.pos.z + Math.sin(this.angle) * 34), new THREE.Vector3(ndx, ndy, ndz), true, 2.5 + Police.wanted, 'minigun', py);
       }
       this.flareCd -= dt;
       if (this.flareCd <= 0 && pDist < 800 && Game.spawnFlare) {
