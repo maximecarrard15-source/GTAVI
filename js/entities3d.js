@@ -918,8 +918,8 @@ class Plane {
   }
 
   manualUpdate(dt) {
-    const thrust = Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp');
-    const turn = Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight');
+    const thrust = Input.axis('KeyS', 'KeyW');
+    const turn = Input.axis('KeyA', 'KeyD');
     this.speed = Math.max(0, Math.min(520, this.speed + thrust * 110 * dt));
     if (thrust === 0 && this.y <= 0.01) this.speed = Math.max(0, this.speed - 80 * dt);
     this.angle += turn * (this.y <= 0.01 ? 1.0 : 1.6) * dt;
@@ -1103,7 +1103,7 @@ class Heli {
     let vy = this.vy;
     if (input.isDown('Space')) vy += 150 * dt * 4;
     else if (input.isDown('ShiftLeft', 'ShiftRight')) vy -= 150 * dt * 4;
-    else vy -= 60 * dt;
+    else vy -= vy * Math.min(1, dt * 3);
     vy = Math.max(-170, Math.min(170, vy));
     this.vy = vy;
     const fx = Math.cos(this.angle), fz = Math.sin(this.angle);

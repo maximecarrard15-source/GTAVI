@@ -545,7 +545,7 @@ const Net = {
 
   openChat() {
     this.chatOpen = true;
-    if (window.Input) Input.releaseLock();
+    if (window.Input) { Input.releaseLock(); Input.keys = {}; }
     const inp = document.getElementById('chatInput');
     inp.classList.add('open');
     inp.focus();

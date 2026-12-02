@@ -548,10 +548,7 @@ const Game = {
   playerShoot() {
     if (this.player.deadState || Net.chatOpen) return;
     if (this.player.plane) {
-      const cdP = this.player.shootCd;
-      this.player.shootCd -= 1 / 60;
-      if (!Input.mouse.down || cdP > 0) return;
-      this.player.shootCd = 0.16;
+      if (!Input.mouse.down) return;
       this.planeGun();
       return;
     }
@@ -586,30 +583,26 @@ const Game = {
 
   planeGun() {
     const pl = this.player.plane;
-    const fw = new THREE.Vector3(Math.cos(pl.angle), 0, Math.sin(pl.angle));
-    const from = pl.pos.clone().add(fw.clone().multiplyScalar(46));
-    const by = pl.y + 26;
-    let dir = fw.clone();
-    if (Net.mode !== 'client') {
-      let best = null, bd = 950;
-      for (const ep of this.planes) {
-        if (!ep.police || ep.dead) continue;
-        const dx = ep.pos.x - pl.pos.x, dz = ep.pos.z - pl.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 40 || d > bd) continue;
-        if ((dx / d) * fw.x + (dz / d) * fw.z < 0.8) continue;
-        bd = d; best = ep;
-      }
-      if (best) {
-        const t = bd / 1150;
-        const lx = best.pos.x + (best.pos.x - best.prevX) * 60 * t;
-        const lz = best.pos.z + (best.pos.z - best.prevZ) * 60 * t;
-        dir = new THREE.Vector3(lx - from.x, 0, lz - from.z).normalize();
-      }
+    let dir;
+    if (Input.locked || this.camMode === 1) {
+      dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+    } else {
+      const ndc = new THREE.Vector2(
+        (this.mouseX() / window.innerWidth) * 2 - 1,
+        -(this.mouseY() / window.innerHeight) * 2 + 1
+      );
+      const rc = new THREE.Raycaster();
+      rc.setFromCamera(ndc, this.camera);
+      dir = rc.ray.direction;
     }
+    dir.y = 0;
+    dir = dir.lengthSq() < 0.001 ? new THREE.Vector3(1, 0, 0) : dir.clone().normalize();
     const sp = (Math.random() - 0.5) * 0.05;
     const cs = Math.cos(sp), sn = Math.sin(sp);
     dir = new THREE.Vector3(dir.x * cs - dir.z * sn, 0, dir.x * sn + dir.z * cs);
+    const by = pl.y + 26;
+    const from = pl.pos.clone().add(dir.clone().multiplyScalar(42));
     this.shoot(from, dir, false, 7, 'minigun', by);
   },
 
@@ -1209,7 +1202,7 @@ const Game = {
       } else {
         pl.manual = true;
         this.player.pilot = pl;
-        this.toast('Tu pilotes ! W/S : gaz — A/D : tourner — Espace : monter — Maj : descendre — R : rendre le contrôle.');
+        this.toast('Tu pilotes ! W/S : gaz — A/D : tourner — Espace : monter — Maj : descendre — Flèches : marcher sur la carlingue — R : rendre le contrôle.');
       }
     }
     this.prevR = r;
@@ -1322,8 +1315,9 @@ const Game = {
     this.paraMesh.visible = !!this.player.parachute;
     if (this.player.parachute) this.paraMesh.rotation.y += dt * 0.6;
     const pilot = (this.player.plane && this.player.pilot) || this.player.heli || this.player.boat;
-    const move = pilot ? 0 : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
-    const strafe = pilot ? 0 : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
+    const piloting = !!(this.player.plane && this.player.pilot);
+    const move = piloting ? Input.axis('ArrowDown', 'ArrowUp') : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
+    const strafe = piloting ? Input.axis('ArrowLeft', 'ArrowRight') : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
     const sprint = !pilot && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
     const inWater = this.player.pos.x > WORLD.WATER_X && !this.player.boat && (this.player.jz || 0) < 2;
     const spd = inWater ? 90 : (this.player.parachute ? 110 : (sprint ? 280 : 150));
