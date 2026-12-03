@@ -110,6 +110,14 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   mitrailleuse de bord, sniper ou autre arme (les balles touchent l'avion si
   ton tir est à son altitude) : à terre il part en vrille, fume, **explose au
   sol** puis se réapprovisionne à sa base 18 s plus tard.
+- **Hélicoptères abattables** : tous les hélicos (VCPD comme civils) ont des
+  points de vie — touche-les à leur altitude (entre le train et le rotor) et à
+  terre ils partent en **vrille incendiaire**, **explosent au sol** puis
+  réapparaissent à leur parking 18 s plus tard. Si tu pilotais un hélico
+  abattu, tu en éjectes automatiquement **parachute déployé**.
+- **Balles-traceurs** : les balles (tiennes comme celles de la VCPD) sont
+  rendues en **traceurs allongés** orientés selon leur trajectoire 3D, au lieu
+  de boules lumineuses flottantes.
 - **Parachute** : saute de l'avion (ou de l'hélico) en altitude et un parachute
   se déploie automatiquement — chute lente et pilotable, atterrissage en douceur
   garanti.
@@ -129,7 +137,8 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   **formation en V** derrière le leader, lâche des **fusées éclairantes** quand
   tu es proche, et t'éclaire au **projecteur de nuit**.
 - **Fusées éclairantes** : les avions de police en chasse lâchent des lumigrènes
-  à combustion lente qui descendent en vacillant (halo additif orange).
+  à combustion lente qui descendent en vacillant (halo additif orange) — ce sont
+  des leurres défensifs, pas des munitions : ils n'explosent pas.
 - **Entrées de bâtiments** balisées : colonne de lumière orange pulsante + cadre
   doré + blip orange sur la minimap.
 - **Trafic pacifié** : les IA ralentissent bien avant le véhicule devant elles et

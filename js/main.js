@@ -368,9 +368,12 @@ const Game = {
   shoot(fromPos, dir, byCop, dmg, weapon, y) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 4, 4), new THREE.MeshBasicMaterial({ color: byCop ? 0xff5050 : 0xfff060 }));
     m.position.copy(fromPos); if (y !== undefined) m.position.y = y;
-    this.group.add(m);
     const len = Math.hypot(dir.x, dir.y || 0, dir.z) || 1;
-    this.bullets.push({ m, dx: dir.x / len, dy: (dir.y || 0) / len, dz: dir.z / len, life: 1.1, byCop, dmg: dmg || 14 });
+    const ux = dir.x / len, uy = (dir.y || 0) / len, uz = dir.z / len;
+    m.scale.set(0.55, 0.55, 6);
+    m.lookAt(m.position.x + ux, m.position.y + uy, m.position.z + uz);
+    this.group.add(m);
+    this.bullets.push({ m, dx: ux, dy: uy, dz: uz, life: 1.1, byCop, dmg: dmg || 14 });
     if (byCop) Sound.shot(); else if (weapon === 'smg' || weapon === 'minigun') Sound.smg(); else Sound.shot();
   },
 
@@ -426,6 +429,14 @@ const Game = {
             if (!apl.police || apl.dead) continue;
             if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - ny) < 42) {
               apl.hitBy(b.dmg);
+              this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
+              hit = true; break;
+            }
+          }
+          if (!hit) for (const hl of (this.helis || [])) {
+            if (hl.dead || hl === this.player.heli) continue;
+            if (Math.hypot(hl.pos.x - nx, hl.pos.z - nz) < 30 && ny > hl.y && ny < hl.y + 34) {
+              hl.hitBy(b.dmg);
               this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
               hit = true; break;
             }
@@ -989,7 +1000,7 @@ const Game = {
     blip(City.spray.x, City.spray.z, '#39c0ff');
     blip(City.hospital.x, City.hospital.z, '#ffffff');
     for (const b of this.boats || []) blip(b.pos.x, b.pos.z, '#37d6d0', 2.6);
-    for (const h of this.helis || []) blip(h.pos.x, h.pos.z, h.police ? '#ff4444' : '#ffa726', 3);
+    for (const h of this.helis || []) if (!h.dead) blip(h.pos.x, h.pos.z, h.police ? '#ff4444' : '#ffa726', 3);
     for (const pk of this.pickups) blip(pk.pos.x, pk.pos.z, '#7be08a', 2.4);
     blip(px, pz, '#ffffff', 4.4);
     g.strokeStyle = '#ffffff'; g.lineWidth = 2;
@@ -1100,7 +1111,7 @@ const Game = {
   nearestHeli() {
     let best = null, bd = 85;
     for (const h of this.helis || []) {
-      if (h.y > 4 || h.driver) continue;
+      if (h.dead || h.y > 4 || h.driver) continue;
       const d = Math.hypot(h.pos.x - this.player.pos.x, h.pos.z - this.player.pos.z);
       if (d < bd) { bd = d; best = h; }
     }

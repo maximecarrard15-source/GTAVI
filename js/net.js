@@ -352,6 +352,8 @@ const Net = {
       else if (d.k === 'tracer') {
         const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 4, 4), new THREE.MeshBasicMaterial({ color: 0xfff060 }));
         m.position.set(d.x, d.y !== undefined ? d.y : 18, d.z);
+        m.scale.set(0.55, 0.55, 6);
+        m.lookAt(d.x + d.dx, m.position.y + (d.dy || 0), d.z + d.dz);
         Game.group.add(m);
         Game.bullets.push({ m, dx: d.dx, dy: d.dy || 0, dz: d.dz, life: 1.1, byCop: false, dmg: 0, fx: true });
       } else if (d.k === 'boom') Game.explosion(new THREE.Vector3(d.x, 0, d.z), true);
