@@ -568,8 +568,8 @@ class Player {
       shotgun: { name: 'Fusil à pompe', dmg: 9, rate: 0.95, ammo: 0, spd: 1100, pellets: 5 },
       sniper: { name: 'Sniper', dmg: 55, rate: 1.3, ammo: 0, spd: 1100 },
       minigun: { name: 'Mitrailleuse', dmg: 6, rate: 0.06, ammo: 0, spd: 1100 },
-      rpg: { name: 'Lance-roquettes', dmg: 130, rate: 1.8, ammo: 0, spd: 460 },
-      grenade: { name: 'Grenades', dmg: 120, rate: 1.0, ammo: 0, spd: 430 }
+      rpg: { name: 'Lance-roquettes', dmg: 130, rate: 1.8, ammo: 2, spd: 460 },
+      grenade: { name: 'Grenades', dmg: 120, rate: 1.0, ammo: 3, spd: 430 }
     };
     this.weapon = 'pistol';
     this.shootCd = 0;

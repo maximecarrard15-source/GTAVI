@@ -742,7 +742,11 @@ const Game = {
     const cd = this.player.shootCd;
     this.player.shootCd -= 1 / 60;
     if (!Input.mouse.down || cd > 0) return;
-    if (w.ammo <= 0) { this.player.weapon = 'pistol'; return; }
+    if (w.ammo <= 0) {
+      if (this.player.weapon === 'rpg' || this.player.weapon === 'grenade') this.toastOnce('dry-' + this.player.weapon, w.name + ' à vide — retour au pistolet');
+      this.player.weapon = 'pistol';
+      return;
+    }
     const ray = this.aimRay();
     const from = this.muzzlePos();
     if (this.player.weapon === 'rpg' || this.player.weapon === 'grenade') {
@@ -1531,10 +1535,15 @@ const Game = {
       for (const k in wk) {
         if (Input.isDown(k)) {
           const w2 = this.player.weapons[wk[k]];
-          if (w2 && (w2.ammo === Infinity || w2.ammo > 0) && this.player.weapon !== wk[k]) {
-            this.player.weapon = wk[k];
-            this.toast(w2.name);
-            this.dirtyHUD = true;
+          if (!w2) continue;
+          if (w2.ammo === Infinity || w2.ammo > 0) {
+            if (this.player.weapon !== wk[k]) {
+              this.player.weapon = wk[k];
+              this.toast(w2.name + ' (' + (w2.ammo === Infinity ? '∞' : w2.ammo) + ')');
+              this.dirtyHUD = true;
+            }
+          } else if (wk[k] === 'rpg' || wk[k] === 'grenade') {
+            this.toastOnce('ammo-' + wk[k], w2.name + ' : plus de munitions ! Achète-en à l\'Ammu-Vice (marqueur vert, touche E) ou trouve un pickup 🚀/💣');
           }
         }
       }
