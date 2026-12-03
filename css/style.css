@@ -73,3 +73,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #06070d; f
 #cross::before, #cross::after { content: ''; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 3px #000; }
 #cross::before { left: 9px; top: 0; width: 2px; height: 20px; }
 #cross::after { left: 0; top: 9px; width: 20px; height: 2px; }
+
+/* Options + stats + boutique */
+.optRow { display: flex; align-items: center; justify-content: space-between; width: 260px; margin: 6px auto; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 1px; }
+.optRow .menuBtn { width: 130px; margin: 0; font-size: 13px; padding: 9px 0; }
+#statsScr table { margin: 10px auto 16px; border-collapse: collapse; min-width: 300px; }
+#statsScr td { padding: 6px 14px; font-size: 15px; color: #fff; border-bottom: 1px solid rgba(255,255,255,.15); }
+#statsScr td:first-child { color: #9fd8ef; font-weight: 700; }
+#statsScr td:last-child { text-align: right; color: #ffd23c; font-weight: 900; }
+#shopMenu .shopItem { display: flex; align-items: center; justify-content: space-between; width: 320px; margin: 6px auto; padding: 10px 16px; border-radius: 14px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; transition: transform .1s, filter .1s; }
+#shopMenu .shopItem:hover { transform: scale(1.04); filter: brightness(1.15); }
+#shopMenu .shopItem .price { color: #7be08a; }
+#shopMenu .shopItem.noafford .price { color: #ff6a6a; }

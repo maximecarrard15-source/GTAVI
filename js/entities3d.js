@@ -270,10 +270,12 @@ class Car {
     if (!input.isDown('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown')) fwd *= Math.pow(0.992, dt * 60);
     if (hand) fwd *= Math.pow(0.965, dt * 60);
     const dirIn = input.isDown('KeyD', 'ArrowRight') ? 1 : (input.isDown('KeyA', 'ArrowLeft') ? -1 : 0);
-    const grip = hand ? 0.985 : 0.86;
+    const wet = (window.Game && Game.weather) ? Game.weather.wet : 0;
+    const grip = (hand ? 0.985 : 0.86) - wet * 0.22;
     lat *= Math.pow(grip, dt * 60);
+    lat += dirIn * wet * fwd * 0.0016;
     const sf = Math.min(1, Math.abs(fwd) / 160);
-    this.angle += dirIn * (hand ? 3.3 : 2.5) * dt * sf * Math.sign(fwd || 1);
+    this.angle += dirIn * (hand ? 3.3 : 2.5) * dt * sf * Math.sign(fwd || 1) * (1 - wet * 0.28);
     const nfx = Math.cos(this.angle), nfz = Math.sin(this.angle);
     this.vx = nfx * fwd - nfz * lat;
     this.vz = nfz * fwd + nfx * lat;
@@ -470,6 +472,7 @@ class Ped {
     if (this.dead) return;
     this.dead = true;
     if (byPlayer) Police.crime(2.2);
+    if (byPlayer && Game.stats) Game.stats.kills++;
   }
 }
 
@@ -550,6 +553,7 @@ class FootCop {
     if (this.dead) return;
     this.dead = true;
     if (byPlayer) Police.crime(1.5);
+    if (byPlayer && Game.stats) Game.stats.kills++;
   }
 }
 
@@ -563,7 +567,9 @@ class Player {
       smg: { name: 'SMG', dmg: 8, rate: 0.09, ammo: 0, spd: 1100 },
       shotgun: { name: 'Fusil à pompe', dmg: 9, rate: 0.95, ammo: 0, spd: 1100, pellets: 5 },
       sniper: { name: 'Sniper', dmg: 55, rate: 1.3, ammo: 0, spd: 1100 },
-      minigun: { name: 'Mitrailleuse', dmg: 6, rate: 0.06, ammo: 0, spd: 1100 }
+      minigun: { name: 'Mitrailleuse', dmg: 6, rate: 0.06, ammo: 0, spd: 1100 },
+      rpg: { name: 'Lance-roquettes', dmg: 130, rate: 1.8, ammo: 0, spd: 460 },
+      grenade: { name: 'Grenades', dmg: 120, rate: 1.0, ammo: 0, spd: 430 }
     };
     this.weapon = 'pistol';
     this.shootCd = 0;
@@ -1076,6 +1082,7 @@ class Heli {
     this.home = { x, z };
     this.hp = this.police ? 80 : 100;
     this.dead = false; this.respawnT = 0;
+    this.flareCd = 3 + Math.random() * 4;
     this.driver = null; this.on = false; this.rotSpd = 0;
     this.group = new THREE.Group();
     const bodyMat = new THREE.MeshPhongMaterial({ color: this.police ? 0x14213d : 0xf2f4f6, shininess: 100 });
@@ -1177,6 +1184,20 @@ class Heli {
       this.vy = Math.max(-120, Math.min(120, (ty - this.y) * 1.2));
       this.y = Math.max(0, this.y + this.vy * dt);
       this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+      if (Police.wanted >= 4 && Net.mode !== 'client' && Game.state === 'playing' && !Game.player.deadState) {
+        this.shootCd = (this.shootCd || 0) - dt;
+        const pd = Game.playerPos();
+        const d3 = Math.hypot(pd.x - this.pos.x, pd.z - this.pos.z, (Game.player.jz || 0) - this.y);
+        if (d3 < 850 && this.shootCd <= 0) {
+          this.shootCd = Math.max(0.7, 1.5 - Police.wanted * 0.12);
+          const from = new THREE.Vector3(this.pos.x, this.y + 13, this.pos.z);
+          const dy2 = ((Game.player.jz || 0) + 12) - (this.y + 13);
+          const dv = new THREE.Vector3(pd.x - this.pos.x, dy2, pd.z - this.pos.z).normalize();
+          const sp = (Math.random() - 0.5) * 0.3;
+          const cs = Math.cos(sp), sn = Math.sin(sp);
+          Game.shoot(from, new THREE.Vector3(dv.x * cs - dv.z * sn, dv.y + (Math.random() - 0.5) * 0.06, dv.x * sn + dv.z * cs), true, 5 + Police.wanted, null);
+        }
+      }
     } else if (d > 40) {
       this.on = true;
       const want = Math.atan2(dz, dx);

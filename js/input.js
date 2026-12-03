@@ -1,6 +1,7 @@
 const Input = {
   keys: {}, mouse: { x: 0, y: 0, down: false }, firstGesture: false,
   look: { yaw: 0, pitch: 0 }, locked: false, canvas: null,
+  sens: 1, invertY: false,
 
   requestLock() {
     if (!this.canvas || this.locked) return;
@@ -31,8 +32,8 @@ const Input = {
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     window.addEventListener('mousemove', (e) => {
       if (this.locked) {
-        this.look.yaw += e.movementX * 0.0026;
-        this.look.pitch -= e.movementY * 0.0026;
+        this.look.yaw += e.movementX * 0.0026 * this.sens;
+        this.look.pitch -= e.movementY * 0.0026 * this.sens * (this.invertY ? -1 : 1);
         if (this.look.pitch > 1.45) this.look.pitch = 1.45;
         if (this.look.pitch < -1.45) this.look.pitch = -1.45;
       } else {

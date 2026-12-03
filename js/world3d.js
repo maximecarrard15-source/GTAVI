@@ -600,6 +600,7 @@ function makePalm() {
 
 const City = {
   group: null, buildings: [], spray: { x: 4680, z: 2775 }, hospital: { x: 1050, z: 2775 },
+  shop: { x: 2900, z: 2775 },
   waterMesh: null, palms: [], interiors: [], beacons: [], lampGlow: null,
   skyDay: new THREE.Color(0x87c5eb), skyNight: new THREE.Color(0x070a1c),
   windowMats: null,

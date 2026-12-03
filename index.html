@@ -52,9 +52,12 @@
       <tr><td>V</td><td>Vue 1re / 3e personne</td></tr>
       <tr><td>H</td><td>Klaxon</td></tr>
       <tr><td>Échap / P</td><td>Pause</td></tr>
+      <tr><td>1-5 · 6 · 7</td><td>Armes · Lance-roquettes · Grenades</td></tr>
+      <tr><td>E</td><td>Acheter à l'Ammu-Vice (marqueur vert)</td></tr>
       <tr><td>T</td><td>Chat · commandes : /time set day, /time set night</td></tr>
     </table>
     <p>Missions : va sur les <b class="y">marqueurs jaunes</b>. Au volant d'un flic qui te cherche ? File au <b class="b">Pay'n'Spray (bleu, $300)</b> pour repeindre la caisse.</p>
+    <p>Sauvegarde automatique en solo (argent, armes, position, stats). Armurie <b class="g">Ammu-Vice (vert)</b> : <b>E</b> pour acheter. Touches 6/7 : lance-roquettes et grenades.</p>
     <p>Pickups : ❤ santé · 🛡 armure · 💵 cash · 🔫 munitions SMG. <b>Clic sur le jeu</b> : capturer la souris pour regarder librement à la souris (style Minecraft, échap pour libérer).</p>
     <button id="btnBack" class="menuBtn secondary">RETOUR</button>
   </div>
@@ -65,7 +68,22 @@
     <h2 class="gtaTop big">PAUSE</h2>
     <button id="btnResume" class="menuBtn">REPRENDRE</button>
     <button id="btnFx" class="menuBtn secondary">EFFETS VISUELS : ACTIVÉS</button>
+    <button id="btnStats" class="menuBtn secondary">📊 STATISTIQUES</button>
+    <div class="optRow"><span>Souris</span><button id="optSens" class="menuBtn secondary">×1.0</button></div>
+    <div class="optRow"><span>Inverser Y</span><button id="optInvY" class="menuBtn secondary">NON</button></div>
+    <div class="optRow"><span>Qualité</span><button id="optQual" class="menuBtn secondary">HAUTE</button></div>
+    <div class="optRow"><span>Trafic</span><button id="optTraffic" class="menuBtn secondary">NORMAL</button></div>
+    <div class="optRow"><span>Météo</span><button id="optWeather" class="menuBtn secondary">AUTO</button></div>
     <button id="btnMenuBack" class="menuBtn secondary">MENU PRINCIPAL</button>
+  </div>
+</div>
+
+<div id="statsScr" class="overlay hidden">
+  <div class="menuBox">
+    <h2>STATISTIQUES</h2>
+    <table id="statBody"></table>
+    <button id="btnWipe" class="menuBtn secondary">🗑 EFFACER LA SAUVEGARDE</button>
+    <button id="btnStatsBack" class="menuBtn">RETOUR</button>
   </div>
 </div>
 
@@ -82,6 +100,21 @@
     <p id="netStatus"></p>
     <p class="disclaimer">Partage pair-à-pair via le signaling gratuit PeerJS. La partie tourne sur le navigateur de l'hôte.</p>
     <button id="btnNetBack" class="menuBtn secondary">RETOUR</button>
+  </div>
+</div>
+
+<div id="shop" class="overlay hidden">
+  <div class="menuBox" id="shopMenu">
+    <h2>🔫 AMMU-VICE</h2>
+    <div class="shopItem" data-buy="health"><span>❤️ Santé +50</span><span class="price">$100</span></div>
+    <div class="shopItem" data-buy="armor"><span>🛡️ Armure +50</span><span class="price">$150</span></div>
+    <div class="shopItem" data-buy="smg"><span>SMG +90</span><span class="price">$400</span></div>
+    <div class="shopItem" data-buy="shotgun"><span>Fusil à pompe +20</span><span class="price">$450</span></div>
+    <div class="shopItem" data-buy="sniper"><span>Sniper +8</span><span class="price">$500</span></div>
+    <div class="shopItem" data-buy="rpg"><span>🚀 Roquettes ×3</span><span class="price">$900</span></div>
+    <div class="shopItem" data-buy="grenade"><span>💣 Grenades ×5</span><span class="price">$350</span></div>
+    <div class="shopItem" data-buy="minigun"><span>Mitrailleuse +250</span><span class="price">$1200</span></div>
+    <button id="btnShopClose" class="menuBtn secondary">FERMER (E)</button>
   </div>
 </div>
 

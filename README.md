@@ -138,7 +138,38 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   tu es proche, et t'éclaire au **projecteur de nuit**.
 - **Fusées éclairantes** : les avions de police en chasse lâchent des lumigrènes
   à combustion lente qui descendent en vacillant (halo additif orange) — ce sont
-  des leurres défensifs, pas des munitions : ils n'explosent pas.
+  des leurres défensifs, pas des munitions : ils n'explosent pas. **Elles sont
+  utiles pour de vrai** : un hélico ou un avion de police verrouillé par ta
+  roquette lâche immédiatement ses fusées, et ta roquette peut se faire leurer
+  et partir sur la fusée au lieu de la cible !
+- **Lance-roquettes (touche 6)** : viser un véhicule, un hélico ou un avion →
+  bip de verrouillage qui accélère → roquette à guidage qui poursuit sa cible
+  (voitures, hélicos, avions) et explose avec la zone de dégâts classique.
+- **Grenades (touche 7)** : lob parabolique, rebonds au sol et contre les
+  murs, mèche 2,2 s puis explosion — attention, tu n'es pas immunisé !
+- **Météo dynamique** : ciel clair, **pluie** (particules, ciel grisé, routes
+  glissantes — la voiture part en glisse et le freinage est allongé), **orage**
+  (éclairs qui illuminent la ville + tonnerre) et **brume** (brouillard
+  épais). Cycle automatique ou forcé depuis la pause.
+- **Barricades VCPD** : dès **4 étoiles**, la police déploie des barrages —
+  deux cruisers en travers de la route devant toi + flics à pied derrière.
+- **L'hélico de police riposte** : à **4 étoiles et plus**, le Maverick VCPD
+  mitraille depuis les airs tant que tu restes à sa portée.
+- **Ammu-Vice (marqueur vert)** : entre à pied, appuie sur **E** et achète
+  santé, armure, SMG, fusil à pompe, sniper, roquettes, grenades et
+  mitrailleuse. Le **Pay'n'Spray repeint aussi ta caisse** d'une nouvelle
+  couleur en plus de réparer et d'effacer le wanted.
+- **Événements aléatoires** : quand tu es tranquille (0 étoile), la ville vit —
+  **braquages** (rattrape le fuyard au blip rouge pour la récompense) et
+  **accidents** de la route.
+- **Sauvegarde automatique** (solo) : argent, munitions, position, étoiles et
+  statistiques sont sauvegardés toutes les 6 s — le jeu reprend où tu l'as
+  laissé.
+- **Écran de stats** (pause → 📊) : temps de jeu, distance, ennemis
+  neutralisés, tirs, précision, record d'étoiles — avec bouton pour effacer
+  la sauvegarde.
+- **Menu d'options** (pause) : sensibilité souris, inverser Y, qualité
+  graphique (haute/moyenne/basse), **densité du trafic** et météo.
 - **Entrées de bâtiments** balisées : colonne de lumière orange pulsante + cadre
   doré + blip orange sur la minimap.
 - **Trafic pacifié** : les IA ralentissent bien avant le véhicule devant elles et
