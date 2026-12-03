@@ -1,6 +1,6 @@
 const Police = {
   list: [], foots: [], wanted: 0, heat: 0, sight: 0, blinkT: 0, bustT: 0,
-  STARS: [0, 2, 5, 10, 16],
+  STARS: [0, 2, 5, 10, 16, 24],
 
   reset() {
     for (const c of this.list) Game.removeCar(c);

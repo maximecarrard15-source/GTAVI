@@ -71,6 +71,11 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   `1`/`2`/`3`/`4`/`5` pour changer d'arme ; caisses d'armes dissimulées dans les
   bâtiments visitables (chaque intérieur contient un type d'arme, réapprovisionnable
   après cooldown).
+- **Tirs en 3D** : à pied, en voiture, en hélico ou à bord d'un avion, les balles
+  volent en vraie 3D — vise à la souris pour tirer horizontalement mais aussi
+  **vers le haut ou vers le bas** (abats les avions, touche les piétons et
+  véhicules à leur hauteur, impacts au sol et sur les façades à la bonne
+  altitude).
 - **Saut** : `Espace` à pied pour sauter.
 - **Sprint** : `Maj` à pied pour courir presque deux fois plus vite.
 - **Anti-scintillement en altitude** : les couches du sol (trottoirs, routes,
@@ -92,13 +97,15 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   les ailes pendant le vol.
 - **Pilotage d'avion** : une fois à bord, appuie sur **`R`** pour prendre les
   commandes — `W`/`S` : gaz, `A`/`D` : virage (avec inclinaison), `Espace` :
-  monter, `Maj` : descendre. Rappuie sur `R` (ou saute) pour rendre le contrôle :
-  le pilote automatique reprend et ramène l'avion à l'aéroport tout seul.
-  Tu peux aussi rester simplement passager pendant que l'IA vole.
+  monter, `Maj` : descendre, et les **flèches** te font marcher sur la carlingue
+  pendant que l'avion continue de voler. Rappuie sur `R` (ou saute) pour rendre
+  le contrôle : le pilote automatique reprend et ramène l'avion à l'aéroport
+  tout seul. Tu peux aussi rester simplement passager pendant que l'IA vole.
 - **Mitrailleuse de bord** : à bord de n'importe quel avion civil, **clic
-  gauche** pour tirer avec la mitrailleuse de l'avion (cadence élevée, munitions
-  infinies) — **riposte aux avions de la VCPD** ! Une assistance de visée
-  discrète oriente les rafales vers l'avion de police le plus proche devant toi.
+  gauche** pour tirer avec la mitrailleuse de l'avion (cadence maximale sans
+  cooldown, munitions infinies) dans **n'importe quelle direction** — vise à la
+  souris, tu n'es pas limité à l'avant de l'avion — **riposte aux avions de la
+  VCPD** !
 - **Avions de police abattables** : leurs avions ont des points de vie —
   mitrailleuse de bord, sniper ou autre arme (les balles touchent l'avion si
   ton tir est à son altitude) : à terre il part en vrille, fume, **explose au
@@ -134,11 +141,14 @@ Ou active GitHub Pages (`Settings > Pages > branche main`) pour y jouer en ligne
   vagues, rebonds sur la plage et les îles.
 - **Hélicoptères** : un civil posé sur l'aéroport du sud-est et un VCPD à la base
   aérienne du nord-est — **`F` pour monter**, `Espace` : monter, `Maj` : descendre,
+  **relâche tout : stationnaire** (l'hélico ne perd plus d'altitude tout seul),
   `W`/`S` : avancer/reculer, `A`/`D` : pivoter (rotor principal + rotor de queue
   animés, inclinaison en vol, ombre au sol). Dès **3 étoiles**, l'hélico de police
   décolle, te poursuit dans les airs et t'éclaire avec son **projecteur la nuit**.
 - **Motos et vélos** : la Viper 900 et le BMX Vice roulent dans le trafic et sont
   garés un peu partout (toutes volables, 2 roues, cadres/tanks/guidons détaillés).
+  Chaque deux-roues du trafic a son **pilote casqué à bord** — et quand tu voles
+  une moto, il est éjecté et devient un **piéton qui s'enfuit à pied**.
 - **5 missions** : Livraison Express, Vice Rush (course à checkpoints),
   Chasseur de primes, Contrebande et **Livraison Aérienne** — monte dans un avion
   et traverse **4 anneaux dorés géants** suspendus au-dessus de la ville (l'anneau

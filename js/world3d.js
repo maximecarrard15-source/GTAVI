@@ -375,23 +375,51 @@ function makeWindowsTexture(base, lit) {
   grad.addColorStop(0.8, base);
   grad.addColorStop(1, shade(base, 0.86));
   g.fillStyle = grad; g.fillRect(0, 0, AW, AH);
+  for (let i = 0; i < 5200; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(18,18,28,0.05)';
+    g.fillRect(Math.random() * AW, Math.random() * AH, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6);
+  }
+  for (let y = 14; y < AH - SHOPH; y += 9) {
+    g.fillStyle = 'rgba(0,0,0,0.05)';
+    g.fillRect(0, y, AW, 1.4);
+  }
   const ww = AW / COLS;
   for (let cx = 0; cx <= COLS; cx++) {
     const x = cx * ww;
-    g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(x - 3, 0, 6, AH - SHOPH);
-    g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(x + 3, 0, 2.5, AH - SHOPH);
+    const pg = g.createLinearGradient(x - 8, 0, x + 8, 0);
+    pg.addColorStop(0, 'rgba(255,255,255,0)');
+    pg.addColorStop(0.35, 'rgba(255,255,255,0.16)');
+    pg.addColorStop(0.55, 'rgba(0,0,0,0.17)');
+    pg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = pg;
+    g.fillRect(x - 8, 14, 16, AH - SHOPH - 14);
+    g.fillStyle = 'rgba(0,0,0,0.13)';
+    g.fillRect(x - 1.5, 14, 3, AH - SHOPH - 14);
+  }
+  g.fillStyle = shade(base, 0.8); g.fillRect(0, 0, AW, 12);
+  g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(0, 0, AW, 2.5);
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 12, AW, 2.5);
+  for (let px = 0; px < AW; px += 16) {
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    g.fillRect(px + 4, 4, 7, 6);
   }
   for (let ry = 0; ry < ROWS; ry++) {
     const y = 14 + ry * RH;
     if (ry > 0 && ry % 4 === 0) {
-      g.fillStyle = shade(base, 0.78); g.fillRect(0, y - 12, AW, 12);
-      g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(0, y - 12, AW, 2.5);
+      g.fillStyle = shade(base, 0.76); g.fillRect(0, y - 16, AW, 16);
+      g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(0, y - 16, AW, 3);
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y - 4, AW, 4);
+      for (let dx = 0; dx < AW; dx += 14) {
+        g.fillStyle = 'rgba(0,0,0,0.16)';
+        g.fillRect(dx + 3, y - 12, 8, 6);
+      }
     }
     if (Math.random() < 0.1) {
       g.fillStyle = 'rgba(0,0,0,.12)';
       g.fillRect(8, y, AW - 16, RH * 0.72);
       continue;
     }
+    const balconyRow = ry > 1 && ry % 4 === 2 && Math.random() < 0.45;
     for (let rx = 0; rx < COLS; rx++) {
       const wx = rx * ww + ww * 0.14, wy = y, w2 = ww * 0.72, h2 = RH * 0.62;
       g.fillStyle = shade(base, 0.72);
@@ -403,15 +431,32 @@ function makeWindowsTexture(base, lit) {
       gl.addColorStop(1, 'rgba(60,90,140,0.12)');
       g.fillStyle = gl;
       g.fillRect(wx + 2, wy + 2, w2 - 4, h2 - 4);
-      if (Math.random() < 0.4) {
+      if (Math.random() < 0.3) {
+        g.fillStyle = 'rgba(232,238,246,0.55)';
+        const bh = h2 * (0.25 + Math.random() * 0.4);
+        for (let by2 = wy + 2; by2 < wy + 2 + bh; by2 += 4) g.fillRect(wx + 2, by2, w2 - 4, 2.2);
+      } else if (Math.random() < 0.45) {
         g.fillStyle = 'rgba(225,230,240,0.5)';
         g.fillRect(wx + 3, wy + 3, w2 * (0.25 + Math.random() * 0.4), h2 - 6);
       }
+      g.fillStyle = 'rgba(255,255,255,.3)';
+      g.fillRect(wx + w2 / 2 - 1, wy + 2, 2, h2 - 4);
+      g.fillRect(wx + 2, wy + h2 / 2 - 1, w2 - 4, 2);
       g.strokeStyle = 'rgba(255,255,255,.38)'; g.lineWidth = 2.5;
       g.strokeRect(wx, wy, w2, h2);
       g.fillStyle = shade(base, 0.66);
       g.fillRect(wx - 5, wy + h2 + 4, w2 + 10, 5);
-      if (Math.random() < 0.16) {
+      if (Math.random() < 0.22) {
+        g.fillStyle = 'rgba(28,28,32,0.15)';
+        const sw2 = 3 + Math.random() * 5;
+        g.fillRect(wx + Math.random() * w2, wy + h2 + 9, sw2, 10 + Math.random() * 26);
+      }
+      if (balconyRow && Math.random() < 0.6) {
+        g.fillStyle = 'rgba(38,42,48,0.9)';
+        g.fillRect(wx - 5, wy + h2 + 9, w2 + 10, 3.5);
+        g.fillRect(wx - 5, wy + h2 + 20, w2 + 10, 2.5);
+        for (let bx2 = wx - 3; bx2 < wx + w2 + 3; bx2 += 5) g.fillRect(bx2, wy + h2 + 12, 1.8, 8.5);
+      } else if (Math.random() < 0.16) {
         g.fillStyle = 'rgba(120,126,134,0.9)';
         g.fillRect(wx + w2 * 0.3, wy + h2 + 9, 22, 13);
         g.fillStyle = 'rgba(70,74,80,0.9)';
@@ -422,28 +467,56 @@ function makeWindowsTexture(base, lit) {
   const sy = AH - SHOPH;
   g.fillStyle = shade(base, 0.58); g.fillRect(0, sy, AW, SHOPH);
   g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, sy, AW, 3);
+  g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(0, AH - 5, AW, 5);
   const cols = ['#c94f6d', '#3f7fc4', '#d98e3b', '#5aa86c', '#8a63c9', '#d3c052'];
   const words = ['CAF\u00c9', 'HOTEL', 'CLUB', 'BAR', 'PIZZA', 'TATOO', 'MOTEL', 'DINER', 'NEON', 'MODE'];
+  const shops = [];
   for (let rx = 0; rx < COLS; rx++) {
     const wx = rx * ww + 6, w2 = ww - 12;
     const cc = cols[Math.floor(Math.random() * cols.length)];
+    const word = words[Math.floor(Math.random() * words.length)];
+    const neon = Math.random() < 0.5;
+    shops.push({ wx, w2, cc, neon });
     g.fillStyle = cc;
     g.fillRect(wx, sy + 8, w2, 20);
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.fillRect(wx, sy + 8, w2, 2.5);
+    for (let ax = 0, ai = 0; ax < w2; ax += 10, ai++) {
+      g.fillStyle = ai % 2 ? '#f2ede2' : cc;
+      const xr = Math.min(ax + 10, w2);
+      g.beginPath();
+      g.moveTo(wx + ax, sy + 28);
+      g.lineTo(wx + xr, sy + 28);
+      g.lineTo(wx + xr, sy + 38);
+      g.lineTo(wx + Math.min(ax + 5, w2), sy + 46);
+      g.lineTo(wx + ax, sy + 38);
+      g.closePath();
+      g.fill();
+    }
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(wx, sy + 45, w2, 2);
     g.fillStyle = '#0c1424';
-    g.fillRect(wx, sy + 34, w2, SHOPH - 34);
+    g.fillRect(wx, sy + 47, w2, SHOPH - 47);
+    const dw = w2 * 0.28;
+    g.fillStyle = '#1a2a48';
+    g.fillRect(wx + w2 - dw - 2, sy + 49, dw, SHOPH - 52);
+    g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1.5;
+    g.strokeRect(wx + w2 - dw - 2, sy + 49, dw, SHOPH - 52);
+    g.fillStyle = '#d8d8dc';
+    g.fillRect(wx + w2 - dw + 2, sy + 74, 2.5, 9);
+    const vw = w2 - dw - 12;
     g.fillStyle = 'rgba(180,215,255,.25)';
-    g.fillRect(wx + 4, sy + 38, w2 * 0.3, SHOPH - 46);
+    g.fillRect(wx + 4, sy + 51, vw, SHOPH - 60);
     g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2;
-    g.strokeRect(wx + 4, sy + 38, w2 * 0.3, SHOPH - 46);
+    g.strokeRect(wx + 4, sy + 51, vw, SHOPH - 60);
+    if (neon) {
+      g.strokeStyle = cc; g.lineWidth = 3;
+      g.strokeRect(wx + 1.5, sy + 48, vw + 5, SHOPH - 62);
+    }
     g.fillStyle = '#fff';
     g.font = 'bold 15px sans-serif';
     g.textAlign = 'center';
-    const word = words[Math.floor(Math.random() * words.length)];
     g.fillText(word.slice(0, 6), wx + w2 / 2, sy + 24, w2 - 6);
-    if (Math.random() < 0.5) {
-      g.fillStyle = cc;
-      for (let st = 0; st < 4; st++) g.fillRect(wx + st * (w2 / 4), sy + 30, w2 / 8, 6);
-    }
   }
   g.textAlign = 'left';
   grunge(g, AW, AH, 1200, 0.05);
@@ -461,16 +534,37 @@ function makeWindowsTexture(base, lit) {
       }
     }
   }
-  for (let rx = 0; rx < COLS; rx++) {
+  for (const sh of shops) {
     if (Math.random() < 0.65) {
-      const wx = rx * ww + 6, w2 = ww - 12;
       g2.fillStyle = Math.random() < 0.5 ? 'rgba(255,190,110,0.95)' : 'rgba(150,200,255,0.9)';
-      g2.fillRect(wx, AH - SHOPH + 34, w2, SHOPH - 34);
+      g2.fillRect(sh.wx, AH - SHOPH + 34, sh.w2, SHOPH - 34);
       g2.fillStyle = 'rgba(255,120,90,0.9)';
-      g2.fillRect(wx, AH - SHOPH + 8, w2, 20);
+      g2.fillRect(sh.wx, AH - SHOPH + 8, sh.w2, 20);
+      g2.fillStyle = 'rgba(255,160,130,0.45)';
+      g2.fillRect(sh.wx, AH - SHOPH + 28, sh.w2, 18);
+      if (sh.neon) {
+        g2.fillStyle = sh.cc;
+        g2.fillRect(sh.wx + 0.5, AH - SHOPH + 47, sh.w2 - sh.w2 * 0.28 - 11, SHOPH - 61);
+      }
     }
   }
   return { map: texOf(c1), emissive: texOf(c2) };
+}
+
+function makeRoofTexture() {
+  const c = noiseCanvas(256, 256, '#8a8578', 0);
+  const g = c.getContext('2d');
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(22,22,22,0.09)';
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1.4 + Math.random(), 1.4 + Math.random());
+  }
+  for (let i = 0; i < 22; i++) {
+    g.fillStyle = 'rgba(60,58,52,' + (0.1 + Math.random() * 0.16) + ')';
+    g.fillRect(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 30, 6 + Math.random() * 22);
+  }
+  stains(g, 256, 256, 9, 'rgba(40,38,30,0.22)', 34);
+  cracks(g, 256, 256, 4, 'rgba(30,28,24,0.4)', 1);
+  return texOf(c);
 }
 
 function shade(hex, f) {
@@ -567,10 +661,11 @@ const City = {
     }
 
     const palettes = ['#e794b4', '#8fd0cf', '#f2d47f', '#b8a8ea', '#e8e2d4', '#7fc3e8', '#e8a98a', '#f5f0e6'];
+    const roofTex = makeRoofTexture(); roofTex.repeat.set(2, 2);
     const mats = palettes.map(p => {
       const t = makeWindowsTexture(p, 0.34);
       const side = new THREE.MeshPhongMaterial({ map: t.map, emissive: new THREE.Color(0x000000), emissiveMap: t.emissive, emissiveIntensity: 0, shininess: 22 });
-      const top = new THREE.MeshLambertMaterial({ color: new THREE.Color(p).multiplyScalar(0.42) });
+      const top = new THREE.MeshLambertMaterial({ color: new THREE.Color(p).multiplyScalar(0.42), map: roofTex });
       return { side, top };
     });
     this.windowMats = mats.map(m => m.side);

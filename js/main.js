@@ -367,43 +367,51 @@ const Game = {
 
   shoot(fromPos, dir, byCop, dmg, weapon, y) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 4, 4), new THREE.MeshBasicMaterial({ color: byCop ? 0xff5050 : 0xfff060 }));
-    m.position.copy(fromPos); m.position.y = y !== undefined ? y : (byCop ? 14 : 18);
+    m.position.copy(fromPos); if (y !== undefined) m.position.y = y;
     this.group.add(m);
-    this.bullets.push({ m, dx: dir.x, dz: dir.z, life: 1.1, byCop, dmg: dmg || 14 });
+    const len = Math.hypot(dir.x, dir.y || 0, dir.z) || 1;
+    this.bullets.push({ m, dx: dir.x / len, dy: (dir.y || 0) / len, dz: dir.z / len, life: 1.1, byCop, dmg: dmg || 14 });
     if (byCop) Sound.shot(); else if (weapon === 'smg' || weapon === 'minigun') Sound.smg(); else Sound.shot();
   },
 
   copShoot(cop, target) {
-    const d = new THREE.Vector3(target.x - cop.pos.x, 0, target.z - cop.pos.z).normalize();
+    const dy = ((this.player.jz || 0) + 12) - 14;
+    const d = new THREE.Vector3(target.x - cop.pos.x, dy, target.z - cop.pos.z).normalize();
     const spread = (Math.random() - 0.5) * 0.35;
     const cos = Math.cos(spread), sin = Math.sin(spread);
     const dx = d.x * cos - d.z * sin, dz = d.x * sin + d.z * cos;
-    this.shoot(cop.pos, new THREE.Vector3(dx, 0, dz), true, 3.5 + Police.wanted * 0.9, null);
+    const vy = d.y + (Math.random() - 0.5) * 0.08;
+    this.shoot(cop.pos, new THREE.Vector3(dx, vy, dz), true, 3.5 + Police.wanted * 0.9, null);
   },
 
   bulletUpdate(dt) {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       const step = 1150 * dt;
+      const ny = b.m.position.y + (b.dy || 0) * step;
       const nx = b.m.position.x + b.dx * step, nz = b.m.position.z + b.dz * step;
-      let hit = nx < 0 || nz < 0 || nx > WORLD.W || nz > WORLD.H;
+      let hit = nx < 0 || nz < 0 || nx > WORLD.W || nz > WORLD.H || ny > 1500;
+      if (!hit && ny <= 0) {
+        this.sparks(new THREE.Vector3(nx, 1, nz), 3);
+        hit = true;
+      }
       const probe = { x: nx, z: nz };
-      if (!hit && b.m.position.y < 120) {
+      if (!hit && ny < 120) {
         for (const c of Colliders.query(nx, nz)) {
-          if (c.hw !== undefined && Math.abs(nx - c.x) < c.hw && Math.abs(nz - c.z) < c.hd) { hit = true; this.sparks(new THREE.Vector3(nx, 0, nz), 3); break; }
+          if (c.hw !== undefined && Math.abs(nx - c.x) < c.hw && Math.abs(nz - c.z) < c.hd) { hit = true; this.sparks(new THREE.Vector3(nx, ny, nz), 3); break; }
         }
       }
       if (!hit && !b.byCop) {
         for (const c of this.cars) {
           if (c === this.player.car) continue;
-          if (Math.hypot(c.pos.x - nx, c.pos.z - nz) < 26) { c.damage(b.dmg * 0.8, true); this.sparks(new THREE.Vector3(nx, 0, nz), 3); hit = true; break; }
+          if (Math.hypot(c.pos.x - nx, c.pos.z - nz) < 26 && Math.abs(ny - 10) < 18) { c.damage(b.dmg * 0.8, true); this.sparks(new THREE.Vector3(nx, ny, nz), 3); hit = true; break; }
         }
-        if (!hit) for (const pd of this.peds) if (!pd.dead && Math.hypot(pd.pos.x - nx, pd.pos.z - nz) < 7) { pd.die(true); pd.scare(nx, nz); this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33); hit = true; Police.crime(1.2); break; }
-        if (!hit) for (const f of (Police.foots || [])) if (!f.dead && Math.hypot(f.pos.x - nx, f.pos.z - nz) < 8) { f.die(true); this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33); hit = true; break; }
+        if (!hit) for (const pd of this.peds) if (!pd.dead && Math.hypot(pd.pos.x - nx, pd.pos.z - nz) < 7 && Math.abs(ny - 14) < 18) { pd.die(true); pd.scare(nx, nz); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); hit = true; Police.crime(1.2); break; }
+        if (!hit) for (const f of (Police.foots || [])) if (!f.dead && Math.hypot(f.pos.x - nx, f.pos.z - nz) < 8 && Math.abs(ny - 14) < 20) { f.die(true); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); hit = true; break; }
         if (!hit) for (const [pid, rp] of Net.remotes) {
           if (rp.inCar) continue;
-          if (Math.hypot(rp.pos.x - nx, rp.pos.z - nz) < 10 && Math.abs((rp.jz || 0) - b.m.position.y) < 45) {
-            this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33);
+          if (Math.hypot(rp.pos.x - nx, rp.pos.z - nz) < 10 && Math.abs(ny - ((rp.jz || 0) + 14)) < 45) {
+            this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
             Net.playerHit(pid, b.dmg);
             Police.crime(1);
             hit = true; break;
@@ -411,33 +419,33 @@ const Game = {
         }
         if (!hit && !this.player.car && !this.player.deadState && Net.mode === 'host') {
           const pp = this.playerPos();
-          if (Math.hypot(pp.x - nx, pp.z - nz) < 10 && Math.abs((this.player.jz || 0) - b.m.position.y) < 45) { this.player.damage(b.dmg); this.dirtyHUD = true; hit = true; }
+          if (Math.hypot(pp.x - nx, pp.z - nz) < 10 && Math.abs(ny - ((this.player.jz || 0) + 14)) < 45) { this.player.damage(b.dmg); this.dirtyHUD = true; hit = true; }
         }
         if (!hit && Net.mode !== 'client') {
           for (const apl of this.planes) {
             if (!apl.police || apl.dead) continue;
-            if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - b.m.position.y) < 42) {
+            if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - ny) < 42) {
               apl.hitBy(b.dmg);
-              this.sparks(new THREE.Vector3(nx, apl.y + 20, nz), 4, 0xc33);
+              this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
               hit = true; break;
             }
           }
         }
-        if (!hit && Missions.targetPed && Missions.state === 'running' && !Missions.targetPed.dead && Missions.targetPed.pos.distanceTo(new THREE.Vector3(nx, 0, nz)) < 12) {
+        if (!hit && Missions.targetPed && Missions.state === 'running' && !Missions.targetPed.dead && Missions.targetPed.pos.distanceTo(new THREE.Vector3(nx, 0, nz)) < 12 && Math.abs(ny - 14) < 20) {
           Missions.targetPed.die(false);
-          this.sparks(new THREE.Vector3(nx, 0, nz), 4, 0xc33);
+          this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
           Game.toast('Fugitif neutralisé !');
           hit = true;
         }
       }
       if (!hit && b.byCop) {
-        if (!this.player.car && !this.player.deadState && Math.hypot(this.player.pos.x - nx, this.player.pos.z - nz) < 8 && Math.abs((this.player.jz || 0) - b.m.position.y) < 45) {
+        if (!this.player.car && !this.player.deadState && Math.hypot(this.player.pos.x - nx, this.player.pos.z - nz) < 8 && Math.abs(ny - ((this.player.jz || 0) + 12)) < 45) {
           this.player.damage(b.dmg); hit = true;
-        } else if (this.player.car && Math.hypot(this.player.car.pos.x - nx, this.player.car.pos.z - nz) < 26) {
+        } else if (this.player.car && Math.hypot(this.player.car.pos.x - nx, this.player.car.pos.z - nz) < 26 && Math.abs(ny - 12) < 34) {
           this.player.car.damage(b.dmg * 0.6); hit = true;
         }
       }
-      b.m.position.x = nx; b.m.position.z = nz;
+      b.m.position.x = nx; b.m.position.y = Math.max(0, ny); b.m.position.z = nz;
       b.life -= dt;
       if (hit || b.life <= 0) { this.group.remove(b.m); this.bullets.splice(i, 1); }
     }
@@ -536,6 +544,7 @@ const Game = {
         if (best) {
           if (best.driver === 'ai') { Police.crime(0.8); this.toast('Véhicule volé !'); }
           if (best.isPolice) Police.crime(1.4);
+          if ((best.type === 'moto' || best.type === 'velo') && best.driver === 'ai') this.ejectRider(best);
           best.driver = 'player';
           this.player.car = best;
           Sound.startEngine();
@@ -545,13 +554,23 @@ const Game = {
     this.prevF = f;
   },
 
+  ejectRider(car) {
+    const side = new THREE.Vector3(-Math.sin(car.angle), 0, Math.cos(car.angle));
+    const pp = car.pos.clone().add(side.multiplyScalar(15));
+    City.clampToLand(pp, 6);
+    City.collide(pp, 6);
+    const pd = new Ped(pp.x, pp.z);
+    pd.panic = 9;
+    pd.scare(this.player.pos.x, this.player.pos.z);
+    pd.group.visible = true;
+    this.peds.push(pd);
+    this.group.add(pd.group);
+  },
+
   playerShoot() {
     if (this.player.deadState || Net.chatOpen) return;
     if (this.player.plane) {
-      const cdP = this.player.shootCd;
-      this.player.shootCd -= 1 / 60;
-      if (!Input.mouse.down || cdP > 0) return;
-      this.player.shootCd = 0.16;
+      if (!Input.mouse.down) return;
       this.planeGun();
       return;
     }
@@ -564,21 +583,20 @@ const Game = {
     if (w.ammo !== Infinity) { w.ammo--; this.dirtyHUD = true; }
     const ray = this.aimRay();
     const from = this.player.car ? this.player.car.pos.clone() : this.player.pos.clone();
-    from.y = 0;
+    from.y = (this.player.jz || 0) + 16;
     if (Net.mode === 'client') {
       Net.sendShot(from, ray, w.dmg);
       return;
     }
     const pellets = w.pellets || 1;
-    const airY = this.player.heli ? this.player.heli.y + 20 : undefined;
     for (let pi = 0; pi < pellets; pi++) {
-      let pr = ray;
+      let pr = ray.clone();
       if (pi > 0) {
         const sp = (Math.random() - 0.5) * 0.32;
         const c2 = Math.cos(sp), s2 = Math.sin(sp);
-        pr = new THREE.Vector3(ray.x * c2 - ray.z * s2, 0, ray.x * s2 + ray.z * c2);
+        pr = new THREE.Vector3(ray.x * c2 - ray.z * s2, ray.y + (Math.random() - 0.5) * 0.22, ray.x * s2 + ray.z * c2).normalize();
       }
-      this.shoot(from.clone().add(pr.clone().normalize().multiplyScalar(16)), pr, false, w.dmg, this.player.weapon, airY);
+      this.shoot(from.clone().add(pr.clone().multiplyScalar(16)), pr, false, w.dmg, this.player.weapon);
     }
     Police.crime(0.15);
     for (const pd of this.peds) pd.scare(this.playerPos().x, this.playerPos().z);
@@ -586,38 +604,20 @@ const Game = {
 
   planeGun() {
     const pl = this.player.plane;
-    const fw = new THREE.Vector3(Math.cos(pl.angle), 0, Math.sin(pl.angle));
-    const from = pl.pos.clone().add(fw.clone().multiplyScalar(46));
-    const by = pl.y + 26;
-    let dir = fw.clone();
-    if (Net.mode !== 'client') {
-      let best = null, bd = 950;
-      for (const ep of this.planes) {
-        if (!ep.police || ep.dead) continue;
-        const dx = ep.pos.x - pl.pos.x, dz = ep.pos.z - pl.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 40 || d > bd) continue;
-        if ((dx / d) * fw.x + (dz / d) * fw.z < 0.8) continue;
-        bd = d; best = ep;
-      }
-      if (best) {
-        const t = bd / 1150;
-        const lx = best.pos.x + (best.pos.x - best.prevX) * 60 * t;
-        const lz = best.pos.z + (best.pos.z - best.prevZ) * 60 * t;
-        dir = new THREE.Vector3(lx - from.x, 0, lz - from.z).normalize();
-      }
-    }
+    const dir = this.aimRay();
     const sp = (Math.random() - 0.5) * 0.05;
     const cs = Math.cos(sp), sn = Math.sin(sp);
-    dir = new THREE.Vector3(dir.x * cs - dir.z * sn, 0, dir.x * sn + dir.z * cs);
-    this.shoot(from, dir, false, 7, 'minigun', by);
+    const dir2 = new THREE.Vector3(dir.x * cs - dir.z * sn, dir.y, dir.x * sn + dir.z * cs).normalize();
+    const from = pl.pos.clone();
+    from.y = pl.y + 26;
+    from.add(dir2.clone().multiplyScalar(42));
+    this.shoot(from, dir2, false, 7, 'minigun');
   },
 
   aimRay() {
     if (Input.locked || this.camMode === 1) {
       const d = new THREE.Vector3();
       this.camera.getWorldDirection(d);
-      d.y = 0;
       return d.lengthSq() < 0.001 ? new THREE.Vector3(1, 0, 0) : d.normalize();
     }
     const ndc = new THREE.Vector2(
@@ -627,10 +627,11 @@ const Game = {
     const raycaster = new THREE.Raycaster();
     raycaster.setFromCamera(ndc, this.camera);
     const o = raycaster.ray.origin, d = raycaster.ray.direction;
-    const t = -o.y / d.y;
-    const pt = o.clone().add(d.clone().multiplyScalar(Math.max(0, t)));
-    const dir = pt.sub(this.playerPos());
-    dir.y = 0;
+    const t = Math.max(60, this.playerPos().distanceTo(o));
+    const pt = o.clone().add(d.clone().multiplyScalar(t));
+    const gun = this.playerPos().clone();
+    gun.y = (this.player.jz || 0) + 16;
+    const dir = pt.sub(gun);
     return dir.lengthSq() < 1 ? new THREE.Vector3(1, 0, 0) : dir.normalize();
   },
   mouseX() { return Input.mouse.x; },
@@ -1209,7 +1210,7 @@ const Game = {
       } else {
         pl.manual = true;
         this.player.pilot = pl;
-        this.toast('Tu pilotes ! W/S : gaz — A/D : tourner — Espace : monter — Maj : descendre — R : rendre le contrôle.');
+        this.toast('Tu pilotes ! W/S : gaz — A/D : tourner — Espace : monter — Maj : descendre — Flèches : marcher sur la carlingue — R : rendre le contrôle.');
       }
     }
     this.prevR = r;
@@ -1322,8 +1323,9 @@ const Game = {
     this.paraMesh.visible = !!this.player.parachute;
     if (this.player.parachute) this.paraMesh.rotation.y += dt * 0.6;
     const pilot = (this.player.plane && this.player.pilot) || this.player.heli || this.player.boat;
-    const move = pilot ? 0 : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
-    const strafe = pilot ? 0 : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
+    const piloting = !!(this.player.plane && this.player.pilot);
+    const move = piloting ? Input.axis('ArrowDown', 'ArrowUp') : (Input.axis('KeyS', 'KeyW') || Input.axis('ArrowDown', 'ArrowUp'));
+    const strafe = piloting ? Input.axis('ArrowLeft', 'ArrowRight') : (Input.axis('KeyA', 'KeyD') || Input.axis('ArrowLeft', 'ArrowRight'));
     const sprint = !pilot && (Input.isDown('ShiftLeft') || Input.isDown('ShiftRight'));
     const inWater = this.player.pos.x > WORLD.WATER_X && !this.player.boat && (this.player.jz || 0) < 2;
     const spd = inWater ? 90 : (this.player.parachute ? 110 : (sprint ? 280 : 150));

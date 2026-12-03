@@ -28,7 +28,7 @@ const Input = {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       this.firstGesture = true;
     });
-    window.addEventListener('keyup', (e) => { if (window.Net && Net.chatOpen) return; this.keys[e.code] = false; });
+    window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
     window.addEventListener('mousemove', (e) => {
       if (this.locked) {
         this.look.yaw += e.movementX * 0.0026;

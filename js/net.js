@@ -181,10 +181,10 @@ const Net = {
       this.chatLog(conn._name, txt);
       this.broadcast({ t: 'ev', k: 'chat', n: conn._name, m: txt }, conn);
     } else if (d.t === 'shot') {
-      const from = new THREE.Vector3(d.x, 0, d.z);
-      const dir = new THREE.Vector3(d.dx, 0, d.dz).normalize();
+      const from = new THREE.Vector3(d.x, d.y !== undefined ? d.y : 18, d.z);
+      const dir = new THREE.Vector3(d.dx, d.dy || 0, d.dz).normalize();
       Game.shoot(from, dir, false, d.d || 14, 'smg');
-      this.broadcast({ t: 'ev', k: 'tracer', x: d.x, z: d.z, dx: d.dx, dz: d.dz }, conn);
+      this.broadcast({ t: 'ev', k: 'tracer', x: d.x, y: from.y, z: d.z, dx: d.dx, dy: d.dy || 0, dz: d.dz }, conn);
     } else if (d.t === 'enter') {
       let best = null, bd = 90;
       for (const c of Game.cars) {
@@ -193,7 +193,9 @@ const Net = {
         if (dist < bd) { bd = dist; best = c; }
       }
       if (best) {
+        if (best.driver === 'ai' && (best.type === 'moto' || best.type === 'velo')) Game.ejectRider(best);
         best.driver = conn._pid;
+        if (best.rider) best.rider.visible = false;
         if (best.nid === undefined) best.nid = this.nid++;
         conn.send({ t: 'you', nid: best.nid });
       }
@@ -349,9 +351,9 @@ const Net = {
       else if (d.k === 'sys') this.system(d.m);
       else if (d.k === 'tracer') {
         const m = new THREE.Mesh(new THREE.SphereGeometry(1.1, 4, 4), new THREE.MeshBasicMaterial({ color: 0xfff060 }));
-        m.position.set(d.x, 18, d.z);
+        m.position.set(d.x, d.y !== undefined ? d.y : 18, d.z);
         Game.group.add(m);
-        Game.bullets.push({ m, dx: d.dx, dz: d.dz, life: 1.1, byCop: false, dmg: 0, fx: true });
+        Game.bullets.push({ m, dx: d.dx, dy: d.dy || 0, dz: d.dz, life: 1.1, byCop: false, dmg: 0, fx: true });
       } else if (d.k === 'boom') Game.explosion(new THREE.Vector3(d.x, 0, d.z), true);
       else if (d.k === 'toast') Game.toast(d.m, d.bad);
       else if (d.k === 'pk') {
@@ -512,7 +514,7 @@ const Net = {
 
   sendShot(from, dir, dmg) {
     if (this.mode !== 'client') return;
-    try { this.hostConn.send({ t: 'shot', x: +from.x.toFixed(1), z: +from.z.toFixed(1), dx: +dir.x.toFixed(2), dz: +dir.z.toFixed(2), d: dmg }); } catch (e) {}
+    try { this.hostConn.send({ t: 'shot', x: +from.x.toFixed(1), y: +from.y.toFixed(1), z: +from.z.toFixed(1), dx: +dir.x.toFixed(2), dy: +(dir.y || 0).toFixed(2), dz: +dir.z.toFixed(2), d: dmg }); } catch (e) {}
   },
 
   chatShow(on) {
@@ -545,7 +547,7 @@ const Net = {
 
   openChat() {
     this.chatOpen = true;
-    if (window.Input) Input.releaseLock();
+    if (window.Input) { Input.releaseLock(); Input.keys = {}; }
     const inp = document.getElementById('chatInput');
     inp.classList.add('open');
     inp.focus();
