@@ -1073,6 +1073,9 @@ class Heli {
     this.pos = new THREE.Vector3(x, 0, z);
     this.angle = 0; this.vx = 0; this.vz = 0;
     this.y = 0; this.vy = 0;
+    this.home = { x, z };
+    this.hp = this.police ? 80 : 100;
+    this.dead = false; this.respawnT = 0;
     this.driver = null; this.on = false; this.rotSpd = 0;
     this.group = new THREE.Group();
     const bodyMat = new THREE.MeshPhongMaterial({ color: this.police ? 0x14213d : 0xf2f4f6, shininess: 100 });
@@ -1194,8 +1197,50 @@ class Heli {
     }
   }
 
+  hitBy(dmg) {
+    if (this.dead || this.ghost) return;
+    this.hp -= dmg;
+    if (this.hp > 0) return;
+    this.dead = true;
+    if (this.driver === 'player') Game.dismountHeli();
+    this.driver = null; this.on = false;
+    Game.toast(this.police ? '\ud83d\ude81 H\u00e9lico de la VCPD abattu !' : '\ud83d\ude81 H\u00e9lico d\u00e9truit !');
+    Police.crime(this.police ? 2 : 1.5);
+  }
+
+  deadUpdate(dt) {
+    if (this.respawnT > 0) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) this.respawn();
+      return;
+    }
+    this.rotSpd = Math.max(4, this.rotSpd - 20 * dt);
+    this.rotor.rotation.y += this.rotSpd * dt * 4;
+    this.tailRotor.rotation.x += this.rotSpd * dt * 6;
+    this.angle += 2.4 * dt;
+    this.vy = Math.max(-230, this.vy - 140 * dt);
+    this.y = Math.max(0, this.y + this.vy * dt);
+    this.pos.x += this.vx * dt; this.pos.z += this.vz * dt;
+    this.vx *= Math.pow(0.97, dt * 60); this.vz *= Math.pow(0.97, dt * 60);
+    if (Math.random() < dt * 8) Game.sparks(new THREE.Vector3(this.pos.x, this.y + 18, this.pos.z), 2, 0x555560);
+    if (this.y <= 0) {
+      this.y = 0;
+      Game.explosion(new THREE.Vector3(this.pos.x, 0, this.pos.z), true);
+      this.group.visible = false;
+      this.respawnT = 18;
+    }
+  }
+
+  respawn() {
+    this.dead = false; this.hp = this.police ? 80 : 100;
+    this.pos.set(this.home.x, 0, this.home.z);
+    this.angle = 0; this.vx = 0; this.vz = 0; this.vy = 0; this.y = 0;
+    this.on = false; this.group.visible = true;
+  }
+
   update(dt) {
-    if (this.driver === 'player') this.controlPlayer(dt, Input);
+    if (this.dead) this.deadUpdate(dt);
+    else if (this.driver === 'player') this.controlPlayer(dt, Input);
     else if (this.police && Game.state === 'playing' && Net.mode !== 'client_joining') this.aiUpdate(dt);
     else if (this.on) {
       this.vx *= Math.pow(0.98, dt * 60); this.vz *= Math.pow(0.98, dt * 60);
