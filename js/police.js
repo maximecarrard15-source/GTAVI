@@ -16,6 +16,7 @@ const Police = {
     let lv = 0;
     for (let i = 0; i < this.STARS.length; i++) if (this.heat >= this.STARS[i]) lv = i;
     if (lv > this.wanted) { this.wanted = lv; Game.dirtyHUD = true; Game.toast('⚠ Les VCPD te cherchent !'); }
+    if (Game.stats) Game.stats.maxStars = Math.max(Game.stats.maxStars || 0, this.wanted);
   },
 
   clear() { this.wanted = 0; this.heat = 0; this.bustT = 0; Game.dirtyHUD = true; },
@@ -29,6 +30,7 @@ const Police = {
     }
     this.sight = 0;
     Game.dirtyHUD = true;
+    if (Game.stats) Game.stats.maxStars = Math.max(Game.stats.maxStars || 0, this.wanted);
     Game.toast('⭐ Niveau de recherche augmenté !');
   },
 
@@ -73,6 +75,11 @@ const Police = {
         }
       }
     }
+    if (this.wanted >= 4 && Net.mode !== 'client' && !Game.player.deadState) {
+      this.barCd = (this.barCd || 0) - dt;
+      const aliveBar = (this.barricade || []).filter(c => !c.dead && this.list.includes(c));
+      if (aliveBar.length === 0 && this.barCd <= 0) this.spawnBarricade();
+    } else this.barricade = null;
     const want = Game.player.deadState ? 0 : Math.min(5, this.wanted);
     const alive = this.list.filter(c => !c.dead).length;
     if (alive < want * 2 + (want >= 4 ? 2 : 0)) {
@@ -138,6 +145,48 @@ const Police = {
         if (this.bustT > 1.6) Game.busted();
       } else this.bustT = Math.max(0, this.bustT - dt);
     }
+  },
+
+  spawnBarricade() {
+    const p = Game.playerPos();
+    let dx, dz;
+    const pc = Game.player.car;
+    if (pc && Math.hypot(pc.vx, pc.vz) > 60) { dx = pc.vx; dz = pc.vz; }
+    else { dx = Math.cos(Input.look.yaw); dz = Math.sin(Input.look.yaw); }
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const bx = p.x + dx * 520, bz = p.z + dz * 520;
+    let bestX = null, bdX = 260;
+    for (const x of WORLD.Xs) if (Math.abs(x - bx) < bdX) { bdX = Math.abs(x - bx); bestX = x; }
+    let bestZ = null, bdZ = 260;
+    for (const z of WORLD.Ys) if (Math.abs(z - bz) < bdZ) { bdZ = Math.abs(z - bz); bestZ = z; }
+    if (bestX === null && bestZ === null) return;
+    const onX = bestX !== null && (bestZ === null || bdX <= bdZ);
+    const cars = [];
+    const mk = (x, z, angle) => {
+      const cop = new Car('police', x, z, angle);
+      cop.driver = 'cop';
+      Game.addCar(cop); this.list.push(cop); cars.push(cop);
+    };
+    let cx, cz;
+    if (onX) {
+      cz = Math.max(60, Math.min(WORLD.H - 60, bz));
+      cx = bestX;
+      mk(bestX - 22, cz, 0);
+      mk(bestX + 22, cz, Math.PI);
+    } else {
+      cx = Math.max(60, Math.min(WORLD.CITY_X_MAX - 60, bx));
+      cz = bestZ;
+      mk(cx, bestZ - 22, Math.PI / 2);
+      mk(cx, bestZ + 22, -Math.PI / 2);
+    }
+    for (const s of [-26, 26]) {
+      const fc = new FootCop(cx - dx * 80 + dz * s, cz - dz * 80 - dx * s);
+      Game.group.add(fc.group);
+      this.foots.push(fc);
+    }
+    this.barricade = cars;
+    this.barCd = 24;
+    Game.toast('\ud83d\udea7 Barricade VCPD devant toi !', true);
   },
 
   driveCop(c, dt, target) {

@@ -5,12 +5,15 @@ const Game = {
   dirtyHUD: true, dirtyCars: true, deadT: 0, prevF: false, prevV: false,
   bannerEl: null, sprayMarker: null, hospitalMarker: null, lastFrame: 0,
   keys: {}, hemi: null, sun: null, windowMats: null, camMode: 0, fxOn: true, composer: null,
+  stats: { kills: 0, distance: 0, playtime: 0, shots: 0, hits: 0, maxStars: 0 },
+  weather: null, projectiles: [], trafficTarget: 22,
 
   playerPos() { return this.player.car ? this.player.car.pos : this.player.pos; },
 
   init() {
     this.canvas = document.getElementById('game');
     Input.init(this.canvas);
+    this.weather = { mode: 'auto', cur: 'clear', wet: 0, fogF: 0, t: 100, flash: 0, thunderT: 8, rain: null };
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -113,6 +116,7 @@ const Game = {
     );
     this.sprayMarker = mk(0x39c0ff); this.sprayMarker.position.set(City.spray.x, 25, City.spray.z); this.scene.add(this.sprayMarker);
     this.hospitalMarker = mk(0xffffff); this.hospitalMarker.position.set(City.hospital.x, 25, City.hospital.z); this.scene.add(this.hospitalMarker);
+    this.shopMarker = mk(0x37d067); this.shopMarker.position.set(City.shop.x, 25, City.shop.z); this.scene.add(this.shopMarker);
     this.interiorLight = new THREE.PointLight(0xffc58a, 0, 900, 2);
     this.interiorLight.position.set(0, 45, 0);
     this.scene.add(this.interiorLight);
@@ -170,7 +174,124 @@ const Game = {
       this.fxOn = !this.fxOn;
       document.getElementById('btnFx').textContent = 'EFFETS VISUELS : ' + (this.fxOn ? 'ACTIVÉS' : 'DÉSACTIVÉS');
     };
-    document.getElementById('btnMenuBack').onclick = () => { show('pause', false); show('menu', true); this.state = 'menu'; Net.chatShow(false); };
+    document.getElementById('btnMenuBack').onclick = () => { show('pause', false); show('menu', true); this.state = 'menu'; Net.chatShow(false); this.saveGame(); };
+    document.getElementById('btnStats').onclick = () => { show('pause', false); this.openStats(); };
+    document.getElementById('btnStatsBack').onclick = () => { show('statsScr', false); show('pause', true); };
+    document.getElementById('btnWipe').onclick = () => { this.wipeSave(); this.openStats(); };
+    document.getElementById('btnShopClose').onclick = () => this.closeShop();
+    const prices = { health: 100, armor: 150, smg: 400, shotgun: 450, sniper: 500, rpg: 900, grenade: 350, minigun: 1200 };
+    document.querySelectorAll('#shopMenu .shopItem').forEach(el => {
+      el.onclick = () => {
+        const k = el.dataset.buy;
+        if (this.player.money < prices[k]) { this.toast('Pas assez d\'argent !', true); return; }
+        this.player.money -= prices[k];
+        if (k === 'health') { this.player.health = Math.min(100, this.player.health + 50); this.toast('+50 Santé'); }
+        else if (k === 'armor') { this.player.armor = Math.min(100, this.player.armor + 50); this.toast('+50 Armure'); }
+        else {
+          const amt = { smg: 90, shotgun: 20, sniper: 8, rpg: 3, grenade: 5, minigun: 250 }[k];
+          this.player.weapons[k].ammo += amt;
+          this.player.weapon = k;
+          this.toast('+' + amt + ' — ' + this.player.weapons[k].name);
+        }
+        Sound.cash();
+        this.dirtyHUD = true;
+      };
+    });
+
+    const cycle = (el, values, apply) => {
+      let idx = 0;
+      el.onclick = () => {
+        idx = (idx + 1) % values.length;
+        el.textContent = values[idx].label;
+        apply(values[idx]);
+        Sound.ding();
+      };
+    };
+    cycle(document.getElementById('optSens'), [
+      { label: '×0.5', v: 0.5 }, { label: '×0.75', v: 0.75 }, { label: '×1.0', v: 1 },
+      { label: '×1.5', v: 1.5 }, { label: '×2.0', v: 2 }
+    ], (o) => { Input.sens = o.v; });
+    cycle(document.getElementById('optInvY'), [
+      { label: 'NON', v: false }, { label: 'OUI', v: true }
+    ], (o) => { Input.invertY = o.v; });
+    cycle(document.getElementById('optQual'), [
+      { label: 'HAUTE', v: 2 }, { label: 'MOYENNE', v: 1.25 }, { label: 'BASSE', v: 1 }
+    ], (o) => this.setQuality(o.v));
+    cycle(document.getElementById('optTraffic'), [
+      { label: 'FAIBLE', v: 10 }, { label: 'NORMAL', v: 22 }, { label: 'DENSE', v: 34 }
+    ], (o) => { this.trafficTarget = o.v; });
+    cycle(document.getElementById('optWeather'), [
+      { label: 'AUTO', v: 'auto' }, { label: 'CLAIR', v: 'clear' },
+      { label: 'PLUIE', v: 'rain' }, { label: 'ORAGE', v: 'storm' }, { label: 'BRUME', v: 'fog' }
+    ], (o) => this.setWeatherMode(o.v));
+  },
+
+  setQuality(v) {
+    this.fxOn = v > 1;
+    if (this.btnFxEl === undefined) this.btnFxEl = document.getElementById('btnFx');
+    this.btnFxEl.textContent = 'EFFETS VISUELS : ' + (this.fxOn ? 'ACTIVÉS' : 'DÉSACTIVÉS');
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, v));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    if (this.composer) {
+      this.composer.setPixelRatio(Math.min(window.devicePixelRatio, v === 2 ? 1.5 : v));
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+      const pr = this.composer.getPixelRatio ? this.composer.getPixelRatio() : this.renderer.getPixelRatio();
+      if (this.fxaa) this.fxaa.material.uniforms['resolution'].value.set(1 / (window.innerWidth * pr), 1 / (window.innerHeight * pr));
+    }
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  },
+
+  setWeatherMode(m) {
+    if (!this.weather) this.weather = { mode: 'auto', cur: 'clear', wet: 0, fogF: 0, t: 120, flash: 0, thunderT: 8, rain: null };
+    this.weather.mode = m;
+    if (m !== 'auto') { this.weather.cur = m; this.weather.t = 1e9; }
+    else this.weather.t = 5;
+    const names = { auto: 'AUTO', clear: '☀ Clair', rain: '🌧 Pluie', storm: '⛈ Orage', fog: '🌫 Brume' };
+    this.toast('Météo : ' + names[m]);
+  },
+
+  saveGame() {
+    if (Net.mode !== 'offline' || this.state === 'menu') return;
+    try {
+      const weapons = {};
+      for (const k in this.player.weapons) {
+        const a = this.player.weapons[k].ammo;
+        weapons[k] = a === Infinity ? -1 : a;
+      }
+      localStorage.setItem('gtavi_save_v1', JSON.stringify({
+        money: this.player.money, health: this.player.health, armor: this.player.armor,
+        weapon: this.player.weapon, weapons,
+        x: +this.player.pos.x.toFixed(1), z: +this.player.pos.z.toFixed(1), jz: +(this.player.jz || 0).toFixed(1),
+        wanted: Police.wanted, heat: +Police.heat.toFixed(2),
+        stats: this.stats, dayT: +this.dayT.toFixed(2)
+      }));
+    } catch (e) { }
+  },
+
+  loadGame() {
+    if (Net.mode !== 'offline') return;
+    try {
+      const d = JSON.parse(localStorage.getItem('gtavi_save_v1'));
+      if (!d) return;
+      this.player.money = d.money != null ? d.money : this.player.money;
+      this.player.health = d.health != null ? d.health : 100;
+      this.player.armor = d.armor || 0;
+      if (d.weapons) for (const k in d.weapons) if (this.player.weapons[k]) this.player.weapons[k].ammo = d.weapons[k] < 0 ? Infinity : d.weapons[k];
+      if (d.weapon && this.player.weapons[d.weapon] && (this.player.weapons[d.weapon].ammo === Infinity || this.player.weapons[d.weapon].ammo > 0)) this.player.weapon = d.weapon;
+      if (typeof d.x === 'number' && typeof d.z === 'number') { this.player.pos.set(d.x, 0, d.z); City.collide(this.player.pos, 8); }
+      this.player.jz = d.jz || 0;
+      if (d.wanted > 0) { Police.wanted = Math.min(5, d.wanted); Police.heat = d.heat || Police.STARS[Police.wanted]; this.dirtyHUD = true; }
+      if (d.stats) this.stats = Object.assign(this.stats, d.stats);
+      if (d.dayT) this.dayT = d.dayT;
+      this.toast('\ud83d\udcbe Partie charg\u00e9e \u2014 bon retour \u00e0 Leonida !');
+    } catch (e) { }
+  },
+
+  wipeSave() {
+    try { localStorage.removeItem('gtavi_save_v1'); } catch (e) { }
+    this.stats = { kills: 0, distance: 0, playtime: 0, shots: 0, hits: 0, maxStars: 0 };
+    this.toast('Sauvegarde effac\u00e9e \u2014 nouvelle partie \u00e0 la prochaine session.');
   },
 
   launch() {
@@ -179,6 +300,12 @@ const Game = {
     this._show('menu', false);
     this._show('mnet', false);
     this.state = 'playing';
+    this.loadGame();
+    if (!this._autosave) {
+      this._autosave = setInterval(() => this.saveGame(), 6000);
+      window.addEventListener('beforeunload', () => this.saveGame());
+      document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveGame(); });
+    }
     Net.chatShow(true);
     if (Net.mode !== 'offline') Net.system('Tu es ' + Net.myName + (Net.mode === 'host' ? ' (hôte)' : '') + '. Appuie sur T pour chatter.');
     this.banner('BIENVENUE À LEONIDA');
@@ -286,9 +413,9 @@ const Game = {
 
   spawnPickup(free) {
     const pt = City.randomSidewalkPoint();
-    const kinds = ['health', 'armor', 'cash', 'smg'];
+    const kinds = ['health', 'armor', 'cash', 'smg', 'cash', 'smg', 'rpg', 'grenade'];
     const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    const colors = { health: 0x37d067, armor: 0x3fa9f5, cash: 0x7be08a, smg: 0xffa726 };
+    const colors = { health: 0x37d067, armor: 0x3fa9f5, cash: 0x7be08a, smg: 0xffa726, rpg: 0xff5533, grenade: 0x55aa55 };
     const box = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshPhongMaterial({ color: colors[kind], shininess: 80 }));
     box.position.set(pt.x, 7, pt.z);
     this.group.add(box);
@@ -407,10 +534,10 @@ const Game = {
       if (!hit && !b.byCop) {
         for (const c of this.cars) {
           if (c === this.player.car) continue;
-          if (Math.hypot(c.pos.x - nx, c.pos.z - nz) < 26 && Math.abs(ny - 10) < 18) { c.damage(b.dmg * 0.8, true); this.sparks(new THREE.Vector3(nx, ny, nz), 3); hit = true; break; }
+          if (Math.hypot(c.pos.x - nx, c.pos.z - nz) < 26 && Math.abs(ny - 10) < 18) { c.damage(b.dmg * 0.8, true); this.sparks(new THREE.Vector3(nx, ny, nz), 3); this.stats.hits++; hit = true; break; }
         }
-        if (!hit) for (const pd of this.peds) if (!pd.dead && Math.hypot(pd.pos.x - nx, pd.pos.z - nz) < 7 && Math.abs(ny - 14) < 18) { pd.die(true); pd.scare(nx, nz); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); hit = true; Police.crime(1.2); break; }
-        if (!hit) for (const f of (Police.foots || [])) if (!f.dead && Math.hypot(f.pos.x - nx, f.pos.z - nz) < 8 && Math.abs(ny - 14) < 20) { f.die(true); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); hit = true; break; }
+        if (!hit) for (const pd of this.peds) if (!pd.dead && Math.hypot(pd.pos.x - nx, pd.pos.z - nz) < 7 && Math.abs(ny - 14) < 18) { pd.die(true); pd.scare(nx, nz); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); this.stats.hits++; hit = true; Police.crime(1.2); break; }
+        if (!hit) for (const f of (Police.foots || [])) if (!f.dead && Math.hypot(f.pos.x - nx, f.pos.z - nz) < 8 && Math.abs(ny - 14) < 20) { f.die(true); this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33); this.stats.hits++; hit = true; break; }
         if (!hit) for (const [pid, rp] of Net.remotes) {
           if (rp.inCar) continue;
           if (Math.hypot(rp.pos.x - nx, rp.pos.z - nz) < 10 && Math.abs(ny - ((rp.jz || 0) + 14)) < 45) {
@@ -428,16 +555,22 @@ const Game = {
           for (const apl of this.planes) {
             if (!apl.police || apl.dead) continue;
             if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - ny) < 42) {
+              const wasAlive = !apl.dead;
               apl.hitBy(b.dmg);
+              if (wasAlive && apl.dead) this.stats.kills++;
               this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
+              this.stats.hits++;
               hit = true; break;
             }
           }
           if (!hit) for (const hl of (this.helis || [])) {
             if (hl.dead || hl === this.player.heli) continue;
             if (Math.hypot(hl.pos.x - nx, hl.pos.z - nz) < 30 && ny > hl.y && ny < hl.y + 34) {
+              const wasAlive = !hl.dead;
               hl.hitBy(b.dmg);
+              if (wasAlive && hl.dead) this.stats.kills++;
               this.sparks(new THREE.Vector3(nx, ny, nz), 4, 0xc33);
+              this.stats.hits++;
               hit = true; break;
             }
           }
@@ -578,8 +711,28 @@ const Game = {
     this.group.add(pd.group);
   },
 
+  toastOnce(key, msg) {
+    this._onceT = this._onceT || {};
+    if (this._onceT[key]) return;
+    this._onceT[key] = true;
+    this.toast(msg, true);
+    setTimeout(() => { if (this._onceT) this._onceT[key] = false; }, 5000);
+  },
+
+  muzzlePos() {
+    const from = this.player.car ? this.player.car.pos.clone() : this.player.pos.clone();
+    from.y = (this.player.jz || 0) + 16;
+    if (this.player.car) {
+      const ray = this.aimRay();
+      const side = new THREE.Vector3(-Math.sin(this.player.car.angle), 0, Math.cos(this.player.car.angle));
+      from.add(side.multiplyScalar(side.dot(ray) >= 0 ? 13 : -13));
+      from.add(new THREE.Vector3(ray.x, 0, ray.z).normalize().multiplyScalar(14));
+    }
+    return from;
+  },
+
   playerShoot() {
-    if (this.player.deadState || Net.chatOpen) return;
+    if (this.player.deadState || Net.chatOpen || this.shopOpen) return;
     if (this.player.plane) {
       if (!Input.mouse.down) return;
       this.planeGun();
@@ -590,11 +743,19 @@ const Game = {
     this.player.shootCd -= 1 / 60;
     if (!Input.mouse.down || cd > 0) return;
     if (w.ammo <= 0) { this.player.weapon = 'pistol'; return; }
+    const ray = this.aimRay();
+    const from = this.muzzlePos();
+    if (this.player.weapon === 'rpg' || this.player.weapon === 'grenade') {
+      if (Net.mode === 'client') { this.toastOnce('heavy', 'Armes lourdes réservées à l\'hôte en multijoueur !'); return; }
+      this.player.shootCd = w.rate;
+      if (w.ammo !== Infinity) { w.ammo--; this.dirtyHUD = true; }
+      this.stats.shots++;
+      if (this.player.weapon === 'rpg') this.fireRocket(from, ray);
+      else this.throwGrenade(from, ray);
+      return;
+    }
     this.player.shootCd = w.rate;
     if (w.ammo !== Infinity) { w.ammo--; this.dirtyHUD = true; }
-    const ray = this.aimRay();
-    const from = this.player.car ? this.player.car.pos.clone() : this.player.pos.clone();
-    from.y = (this.player.jz || 0) + 16;
     if (Net.mode === 'client') {
       Net.sendShot(from, ray, w.dmg);
       return;
@@ -610,7 +771,160 @@ const Game = {
       this.shoot(from.clone().add(pr.clone().multiplyScalar(16)), pr, false, w.dmg, this.player.weapon);
     }
     Police.crime(0.15);
+    this.stats.shots += pellets;
     for (const pd of this.peds) pd.scare(this.playerPos().x, this.playerPos().z);
+  },
+
+  findLockTarget(from, dir) {
+    let best = null, bestA = 0.14;
+    const cand = [];
+    for (const c of this.cars) if (!c.dead && c !== this.player.car) cand.push({ o: c, p: new THREE.Vector3(c.pos.x, 10, c.pos.z) });
+    for (const h of this.helis || []) if (!h.dead && h !== this.player.heli) cand.push({ o: h, p: new THREE.Vector3(h.pos.x, h.y + 16, h.pos.z) });
+    for (const pl of this.planes || []) if (!pl.dead && pl.phase !== 'wait') cand.push({ o: pl, p: new THREE.Vector3(pl.pos.x, pl.y + 26, pl.pos.z) });
+    for (const c of cand) {
+      const d = c.p.sub(from);
+      const dist = d.length();
+      if (dist > 1100 || dist < 60) continue;
+      const a = d.normalize().angleTo(dir);
+      if (a < bestA) { bestA = a; best = c.o; }
+    }
+    return best;
+  },
+
+  rpgAimAssist(dt) {
+    if (this.player.weapon !== 'rpg' || Net.mode === 'client') return;
+    const t = this.findLockTarget(this.muzzlePos(), this.aimRay());
+    if (t) {
+      this._lockT = (this._lockT || 0) + dt;
+      this._beepT = (this._beepT || 0) - dt;
+      if (this._beepT <= 0) {
+        const k = Math.min(1, this._lockT);
+        this._beepT = Math.max(0.09, 0.5 - k * 0.4);
+        Sound.tone(650 + 500 * k, 650 + 500 * k, 0.05, 0.11, 'square');
+      }
+    } else this._lockT = 0;
+  },
+
+  fireRocket(from, dir) {
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 12, 8), new THREE.MeshLambertMaterial({ color: 0x3a3f46 }));
+    body.rotation.x = Math.PI / 2;
+    m.add(body);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(1.6, 4.5, 8), new THREE.MeshLambertMaterial({ color: 0xd42a2a }));
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = 7.6;
+    m.add(tip);
+    m.position.copy(from);
+    this.group.add(m);
+    const target = this.findLockTarget(from, dir);
+    if (target && target.flareCd !== undefined) target.flareCd = Math.min(target.flareCd, 0.35 + Math.random() * 0.3);
+    this.projectiles.push({ kind: 'rocket', m, dir: dir.clone().normalize(), spd: 460, target, lockT: 0, life: 5, smoke: 0 });
+    Sound.tone(300, 900, 0.3, 0.28, 'sawtooth');
+    if (target) this.toast('🚀 Verrouillé !');
+  },
+
+  throwGrenade(from, dir) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(2.4, 8, 6), new THREE.MeshLambertMaterial({ color: 0x2f4f2f }));
+    m.position.copy(from);
+    this.group.add(m);
+    this.projectiles.push({ kind: 'grenade', m, vel: new THREE.Vector3(dir.x * 430, dir.y * 430 + 260, dir.z * 430), life: 2.2 });
+    Sound.burst(0.08, 500, 0.2);
+  },
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.life -= dt;
+      if (p.kind === 'rocket') this.rocketStep(p, dt, i);
+      else this.grenadeStep(p, dt, i);
+    }
+  },
+
+  rocketStep(p, dt, i) {
+    const pos = p.m.position;
+    if (p.target && p.target.dead) p.target = null;
+    if (p.target && p.target.flareCd !== undefined) {
+      const tdist = Math.hypot(p.target.pos.x - pos.x, p.target.pos.z - pos.z, (p.target.y || 0) + 16 - pos.y);
+      if (tdist < 900) {
+        p.target.flareCd -= dt;
+        if (p.target.flareCd <= 0) {
+          p.target.flareCd = 4 + Math.random() * 3;
+          this.spawnFlare(p.target);
+        }
+      }
+    }
+    p.lockT += dt;
+    let tgt = null;
+    if (p.decoy && p.decoy.life > 0 && p.decoy.m.position.y > 1) tgt = p.decoy.m.position.clone();
+    else {
+      p.decoy = null;
+      if (p.lockT > 0.45) for (const f of this.flares) if (f.m.position.distanceTo(pos) < 420) { p.decoy = f; break; }
+      if (!p.decoy && p.target) {
+        const isAir = p.target.rotor !== undefined || p.target.ap !== undefined;
+        tgt = new THREE.Vector3(p.target.pos.x, isAir ? (p.target.y || 0) + 18 : 10, p.target.pos.z);
+      }
+    }
+    if (tgt) {
+      const want = tgt.sub(pos).normalize();
+      const dot = Math.max(-1, Math.min(1, p.dir.dot(want)));
+      const ang = Math.acos(dot);
+      if (ang > 0.0001) p.dir.lerp(want, Math.min(1, (2.6 * dt) / ang)).normalize();
+    }
+    pos.add(p.dir.clone().multiplyScalar(p.spd * dt));
+    p.m.lookAt(pos.clone().add(p.dir));
+    p.smoke -= dt;
+    if (p.smoke <= 0) { p.smoke = 0.045; this.sparks(pos.clone(), 1, 0x8a8f96); }
+    const nx = pos.x, ny = pos.y, nz = pos.z;
+    let boom = ny <= 0 || p.life <= 0;
+    if (!boom && ny < 120) for (const c of Colliders.query(nx, nz)) {
+      if (c.hw !== undefined && Math.abs(nx - c.x) < c.hw && Math.abs(nz - c.z) < c.hd) { boom = true; break; }
+    }
+    if (!boom) for (const c of this.cars) {
+      if (c === this.player.car || c.dead) continue;
+      if (Math.hypot(c.pos.x - nx, c.pos.z - nz) < 26 && Math.abs(ny - 10) < 22) { c.damage(90, true); boom = true; break; }
+    }
+    if (!boom) for (const hl of this.helis || []) {
+      if (hl.dead || hl === this.player.heli) continue;
+      if (Math.hypot(hl.pos.x - nx, hl.pos.z - nz) < 30 && ny > hl.y && ny < hl.y + 34) { hl.hitBy(120); this.stats.kills += hl.dead ? 1 : 0; boom = true; break; }
+    }
+    if (!boom) for (const apl of this.planes) {
+      if (apl.dead) continue;
+      if (Math.hypot(apl.pos.x - nx, apl.pos.z - nz) < 36 && Math.abs(apl.y + 26 - ny) < 42) { apl.hitBy(120); this.stats.kills += apl.dead ? 1 : 0; boom = true; break; }
+    }
+    if (!boom) for (const pd of this.peds) {
+      if (pd.dead) continue;
+      if (Math.hypot(pd.pos.x - nx, pd.pos.z - nz) < 10 && Math.abs(ny - 14) < 18) { pd.die(true); boom = true; break; }
+    }
+    if (boom) {
+      this.explosion(pos.clone());
+      this.group.remove(p.m);
+      this.projectiles.splice(i, 1);
+    }
+  },
+
+  grenadeStep(p, dt, i) {
+    const m = p.m;
+    p.vel.y -= 720 * dt;
+    m.position.x += p.vel.x * dt; m.position.y += p.vel.y * dt; m.position.z += p.vel.z * dt;
+    m.rotation.x += dt * 9; m.rotation.z += dt * 7;
+    if (m.position.y <= 1.5 && p.vel.y < 0) {
+      m.position.y = 1.5;
+      p.vel.y *= -0.42; p.vel.x *= 0.62; p.vel.z *= 0.62;
+      if (Math.abs(p.vel.y) > 40) Sound.burst(0.05, 900, 0.12);
+    }
+    const px = m.position.x, pz = m.position.z;
+    if (m.position.y < 120) for (const c of Colliders.query(px, pz)) {
+      if (c.hw !== undefined && Math.abs(px - c.x) < c.hw && Math.abs(pz - c.z) < c.hd) {
+        p.vel.x *= -0.5; p.vel.z *= -0.5;
+        m.position.x -= p.vel.x * dt * 3; m.position.z -= p.vel.z * dt * 3;
+        break;
+      }
+    }
+    if (p.life <= 0) {
+      this.explosion(m.position.clone());
+      this.group.remove(m);
+      this.projectiles.splice(i, 1);
+    }
   },
 
   planeGun() {
@@ -623,6 +937,7 @@ const Game = {
     from.y = pl.y + 26;
     from.add(dir2.clone().multiplyScalar(42));
     this.shoot(from, dir2, false, 7, 'minigun');
+    this.stats.shots++;
   },
 
   aimRay() {
@@ -660,11 +975,78 @@ const Game = {
         if (pk.kind === 'armor') { this.player.armor = Math.min(100, this.player.armor + 50); this.toast('+50 Armure'); }
         if (pk.kind === 'cash') { const v = 100 + Math.floor(Math.random() * 250); this.player.money += v; this.toast('+$' + v); Sound.cash(); }
         if (pk.kind === 'smg') { this.player.weapons.smg.ammo += 90; this.player.weapon = 'smg'; this.toast('SMG +90 balles'); }
+        if (pk.kind === 'rpg') { this.player.weapons.rpg.ammo += 2; this.player.weapon = 'rpg'; this.toast('🚀 Roquettes +2'); }
+        if (pk.kind === 'grenade') { this.player.weapons.grenade.ammo += 3; this.player.weapon = 'grenade'; this.toast('💣 Grenades +3'); }
         Sound.ding(); this.dirtyHUD = true;
         this.group.remove(pk.mesh); this.pickups.splice(i, 1);
         setTimeout(() => { if (this.state !== 'menu') this.spawnPickup(); }, 25000);
       } else if (pk.ttl <= 0) { this.group.remove(pk.mesh); this.pickups.splice(i, 1); }
     }
+  },
+
+  closeShop() {
+    this.shopOpen = false;
+    this._show('shop', false);
+  },
+
+  shopLogic(dt) {
+    if (Net.mode === 'client' || this.player.interior || this.player.deadState) return;
+    const p = this.playerPos();
+    const near = !this.player.car && Math.hypot(p.x - City.shop.x, p.z - City.shop.z) < 40;
+    if (near && !this._shopHint) { this.toast('🏪 Ammu-Vice — E pour acheter'); this._shopHint = true; }
+    if (!near) this._shopHint = false;
+    const e = Input.isDown('KeyE');
+    if (e && !this.prevE && near && !this.shopOpen) { this.shopOpen = true; this._show('shop', true); Input.releaseLock(); Sound.ding(); }
+    else if (e && !this.prevE && this.shopOpen) this.closeShop();
+    this.prevE = e;
+  },
+
+  eventsUpdate(dt) {
+    if (Net.mode === 'client' || Police.wanted > 0 || this.player.deadState) return;
+    if (this.eventT === undefined) this.eventT = 35;
+    this.eventT -= dt;
+    if (this.eventT > 0) return;
+    this.eventT = 50 + Math.random() * 60;
+    if (Math.random() < 0.55) this.spawnRobbery();
+    else this.spawnAccident();
+  },
+
+  spawnRobbery() {
+    const p = this.playerPos();
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 350 + Math.random() * 300;
+    const pt = new THREE.Vector3(p.x + Math.cos(ang) * dist, 0, p.z + Math.sin(ang) * dist);
+    City.clampToLand(pt, 30);
+    City.collide(pt, 8);
+    const pd = new Ped(pt.x, pt.z);
+    pd.robber = { reward: 150 + Math.floor(Math.random() * 350), t: 70 };
+    pd.scare(p.x, p.z);
+    pd.panic = 70;
+    this.peds.push(pd);
+    this.group.add(pd.group);
+    this._robber = pd;
+    this.toast('\ud83d\udea8 Braquage en cours ! Rattrape le braqueur (blip rouge)');
+  },
+
+  spawnAccident() {
+    const p = this.playerPos();
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 300 + Math.random() * 250;
+    let x = p.x + Math.cos(ang) * dist, z = p.z + Math.sin(ang) * dist;
+    let bestX = null, bdX = 200;
+    for (const rx of WORLD.Xs) if (Math.abs(rx - x) < bdX) { bdX = Math.abs(rx - x); bestX = rx; }
+    let bestZ = null, bdZ = 200;
+    for (const rz of WORLD.Ys) if (Math.abs(rz - z) < bdZ) { bdZ = Math.abs(rz - z); bestZ = rz; }
+    if (bestX === null && bestZ === null) return;
+    if (bestX !== null && (bestZ === null || bdX <= bdZ)) { x = bestX + (Math.random() < 0.5 ? WORLD.LANE : -WORLD.LANE); }
+    else { z = bestZ + (Math.random() < 0.5 ? WORLD.LANE : -WORLD.LANE); }
+    const a = new Car(Math.random() < 0.5 ? 'sedan' : 'pickup', x, z, Math.random() * Math.PI * 2);
+    const b = new Car('taxi', x + 34, z + 12, Math.random() * Math.PI * 2);
+    a.driver = null; b.driver = null;
+    a.hp = 25; b.hp = 25;
+    this.addCar(a); this.addCar(b);
+    this.sparks(new THREE.Vector3(x, 10, z), 8);
+    this.toast('💥 Accident sur la route !');
   },
 
   sprayCheck() {
@@ -676,6 +1058,7 @@ const Game = {
       if (this.player.money < 300) { this.toast('Pay\'n\'Spray : il te faut $300 !', true); return; }
       this.player.money -= 300;
       car.hp = car.t.hp; car.dead = false; car.burning = 0;
+      if (car.t.colors && car.bodyMat) car.bodyMat.color.setHex(car.t.colors[Math.floor(Math.random() * car.t.colors.length)]);
       Police.clear();
       this.dirtyHUD = true;
       this.toast('🔑 Caisse repeinte — wanted effacé !');
@@ -737,6 +1120,69 @@ const Game = {
     return Math.min(1, Math.max(0, (cyc < 0.5 ? 0 : (cyc - 0.5) * 4)));
   },
 
+  weatherUpdate(dt) {
+    const w = this.weather;
+    if (!w) return;
+    if (w.mode === 'auto') {
+      w.t -= dt;
+      if (w.t <= 0) {
+        const r = Math.random();
+        const next = r < 0.45 ? 'clear' : r < 0.7 ? 'rain' : r < 0.85 ? 'storm' : 'fog';
+        if (next !== w.cur) {
+          const names = { clear: '\u2600 Le ciel se d\u00e9gage', rain: '\ud83c\udf27 La pluie s\u0027abat sur Leonida', storm: '\u26c8 Orage au-dessus de la ville !', fog: '\ud83c\udf2b Une brume \u00e9paisse tombe' };
+          this.toast(names[next]);
+        }
+        w.cur = next;
+        w.t = 90 + Math.random() * 120;
+      }
+    }
+    const tgt = { clear: [0, 0], rain: [0.8, 0.18], storm: [1, 0.28], fog: [0.05, 0.85] }[w.cur] || [0, 0];
+    w.wet += (tgt[0] - w.wet) * Math.min(1, dt * 0.2);
+    w.fogF += (tgt[1] - w.fogF) * Math.min(1, dt * 0.2);
+    if (w.flash > 0) w.flash -= dt;
+    if (w.cur === 'storm') {
+      w.thunderT -= dt;
+      if (w.thunderT <= 0) {
+        w.thunderT = 5 + Math.random() * 9;
+        w.flash = 0.32;
+        setTimeout(() => Sound.burst(1.4, 130, 0.7, 'lowpass'), 300 + Math.random() * 800);
+      }
+    }
+    if (w.wet > 0.04) {
+      if (!w.rain) this.buildRain();
+      w.rain.visible = true;
+      w.rain.material.opacity = 0.5 * w.wet;
+      const pos = w.rain.geometry.attributes.position;
+      const fall = (720 + 260 * w.wet) * dt, wind = 130 * dt;
+      const cx = this.camera.position.x, cz = this.camera.position.z;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - fall;
+        let x = pos.getX(i) + wind, z = pos.getZ(i);
+        if (y < 0) { y = 750 + Math.random() * 200; x = cx + (Math.random() - 0.5) * 2600; z = cz + (Math.random() - 0.5) * 2600; }
+        else if (Math.abs(x - cx) > 1400) x = cx + (Math.random() - 0.5) * 2600;
+        else if (Math.abs(z - cz) > 1400) z = cz + (Math.random() - 0.5) * 2600;
+        pos.setXYZ(i, x, y, z);
+      }
+      pos.needsUpdate = true;
+    } else if (w.rain) w.rain.visible = false;
+  },
+
+  buildRain() {
+    const n = 900;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = this.camera.position.x + (Math.random() - 0.5) * 2600;
+      pos[i * 3 + 1] = Math.random() * 900;
+      pos[i * 3 + 2] = this.camera.position.z + (Math.random() - 0.5) * 2600;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x9fb6d8, size: 2.8, transparent: true, opacity: 0.5, depthWrite: false }));
+    pts.frustumCulled = false;
+    this.scene.add(pts);
+    this.weather.rain = pts;
+  },
+
   dayNight() {
     const nf = this.nightFactor();
     const pp = this.playerPos();
@@ -756,6 +1202,20 @@ const Game = {
     }
     if (City.starMat) City.starMat.opacity = nf;
     if (City.sunSprite) City.sunSprite.material.opacity = Math.max(0, 1 - nf * 1.5) * 0.9;
+    const w = this.weather || { wet: 0, fogF: 0, flash: 0 };
+    if (w.wet > 0.01) {
+      const gray = new THREE.Color(0x5f6b78);
+      this.scene.background.lerp(gray, Math.min(1, w.wet * 0.55));
+      this.scene.fog.color.lerp(gray, Math.min(1, w.wet * 0.55));
+      this.sun.intensity *= 1 - w.wet * 0.55;
+      this.hemi.intensity *= 1 - w.wet * 0.2;
+    }
+    if (w.flash > 0) {
+      this.scene.background.lerp(new THREE.Color(0xdfe8ff), Math.min(1, w.flash * 2.2));
+      this.hemi.intensity += w.flash * 6;
+    }
+    this.scene.fog.near = Math.max(40, 600 - 540 * w.fogF);
+    this.scene.fog.far = Math.max(300, 4300 - 3400 * w.fogF);
     if (City.lampGlow) City.lampGlow.material.opacity = Math.min(1, nf * 1.5) * 0.85;
     if (City.headMat) City.headMat.visible = night;
     for (const b of City.beacons) b.visible = Math.sin(this.dayT * 3.5 + b.position.x) > 0;
@@ -863,10 +1323,30 @@ const Game = {
       const d = c.pos.distanceTo(this.playerPos());
       if (c.driver === 'ai' && d > 1900) this.removeCar(c);
     }
-    if (this.cars.filter(c => c.driver === 'ai' && !c.dead).length < 22) this.spawnTraffic();
+    if (this.cars.filter(c => c.driver === 'ai' && !c.dead).length < (this.trafficTarget || 22)) this.spawnTraffic();
   },
 
   updatePeds(dt) {
+    if (this._robber) {
+      const rb = this._robber;
+      if (rb.dead) {
+        this.player.money += rb.robber.reward;
+        this.toast('+$' + rb.robber.reward + ' — braqueur neutralisé');
+        Sound.cash();
+        this.dirtyHUD = true;
+        this._robber = null;
+      } else if (rb.pos.distanceTo(this.playerPos()) < 26) {
+        this.player.money += rb.robber.reward;
+        this.toast('+$' + rb.robber.reward + ' — braqueur attrapé !');
+        Sound.cash();
+        this.dirtyHUD = true;
+        rb.robber = null;
+        this._robber = null;
+      } else {
+        rb.robber.t -= dt;
+        if (rb.robber.t <= 0 || rb.pos.distanceTo(this.playerPos()) > 1800) this._robber = null;
+      }
+    }
     for (let i = this.peds.length - 1; i >= 0; i--) {
       const pd = this.peds[i];
       pd.update(dt);
@@ -960,6 +1440,21 @@ const Game = {
     }
   },
 
+  openStats() {
+    const s = this.stats;
+    const acc = s.shots > 0 ? Math.round((s.hits / s.shots) * 100) : 0;
+    const h = Math.floor(s.playtime / 3600), m = Math.floor((s.playtime % 3600) / 60);
+    document.getElementById('statBody').innerHTML =
+      '<tr><td>Temps de jeu</td><td>' + h + ' h ' + String(m).padStart(2, '0') + '</td></tr>' +
+      '<tr><td>Distance parcourue</td><td>' + (s.distance / 130).toFixed(1) + ' km</td></tr>' +
+      '<tr><td>Ennemis neutralis\u00e9s</td><td>' + s.kills + '</td></tr>' +
+      '<tr><td>Tirs</td><td>' + s.shots + '</td></tr>' +
+      '<tr><td>Pr\u00e9cision</td><td>' + acc + '%</td></tr>' +
+      '<tr><td>Record d\u2019\u00e9toiles</td><td>' + '\u2b50'.repeat(s.maxStars || 0) + ' (' + (s.maxStars || 0) + '/5)</td></tr>' +
+      '<tr><td>Argent</td><td>$' + this.player.money + '</td></tr>';
+    this._show('statsScr', true);
+  },
+
   updateHUD() {
     if (!this.dirtyHUD) return;
     this.dirtyHUD = false;
@@ -995,10 +1490,12 @@ const Game = {
     for (const it2 of City.interiors) blip(it2.door.x, it2.door.z, '#ffa726', 3);
     for (const c of this.cars) if (c.isPolice && !c.dead) blip(c.pos.x, c.pos.z, Math.floor(this.dayT * 2) % 2 ? '#ff4444' : '#4467ff');
     for (const f of (Police.foots || [])) if (!f.dead) blip(f.pos.x, f.pos.z, '#ff4444', 2.6);
+    if (this._robber && !this._robber.dead) blip(this._robber.pos.x, this._robber.pos.z, '#ff2a2a', 4.4);
     for (const [, rp] of Net.remotes) blip(rp.pos.x, rp.pos.z, '#ff9de2');
     for (const pl of this.planes || []) blip(pl.pos.x, pl.pos.z, pl.police ? (Math.floor(performance.now() / 300) % 2 ? '#ff4040' : '#4d7dff') : '#e8e8e8', 3);
     blip(City.spray.x, City.spray.z, '#39c0ff');
     blip(City.hospital.x, City.hospital.z, '#ffffff');
+    blip(City.shop.x, City.shop.z, '#37d067');
     for (const b of this.boats || []) blip(b.pos.x, b.pos.z, '#37d6d0', 2.6);
     for (const h of this.helis || []) if (!h.dead) blip(h.pos.x, h.pos.z, h.police ? '#ff4444' : '#ffa726', 3);
     for (const pk of this.pickups) blip(pk.pos.x, pk.pos.z, '#7be08a', 2.4);
@@ -1015,6 +1512,12 @@ const Game = {
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000 || 0.016);
     this.lastFrame = now;
     this.dayT += dt;
+    if (this.state === 'playing' && !this.player.deadState) {
+      this.stats.playtime += dt;
+      const pp2 = this.playerPos();
+      if (this._lastPos) this.stats.distance += Math.hypot(pp2.x - this._lastPos.x, pp2.z - this._lastPos.z);
+      this._lastPos = pp2.clone();
+    }
     this.dayNight();
     City.update(this.dayT);
 
@@ -1024,7 +1527,7 @@ const Game = {
       const v = Input.isDown('KeyV');
       if (v && !this.prevV) { this.camMode = 1 - this.camMode; Input.requestLock(); this.toast(this.camMode ? '👁 Vue : première personne — souris pour regarder' : '🎥 Vue : troisième personne — look libre'); }
       this.prevV = v;
-      const wk = { Digit1: 'pistol', Digit2: 'smg', Digit3: 'shotgun', Digit4: 'sniper', Digit5: 'minigun' };
+      const wk = { Digit1: 'pistol', Digit2: 'smg', Digit3: 'shotgun', Digit4: 'sniper', Digit5: 'minigun', Digit6: 'rpg', Digit7: 'grenade' };
       for (const k in wk) {
         if (Input.isDown(k)) {
           const w2 = this.player.weapons[wk[k]];
@@ -1046,6 +1549,7 @@ const Game = {
         this.pickupsUpdate(dt);
         this.sprayCheck();
         this.carCollisions();
+        this.eventsUpdate(dt);
       }
       this.updateCars(dt);
       this.particlesUpdate(dt);
@@ -1070,6 +1574,7 @@ const Game = {
       } else if (!this.player.car) {
         this.updatePlayerWalk(dt);
         this.interiorLogic(dt);
+        this.shopLogic(dt);
         if (this.player.health <= 0) this.wasted();
       } else {
         this.player.pos.copy(this.player.car.pos);
@@ -1079,6 +1584,8 @@ const Game = {
         if (this.player.car.dead) this.player.damage(80);
       }
       if (this.player.car && this.player.health <= 0) this.wasted();
+      this.weatherUpdate(dt);
+      this.updateProjectiles(dt);
       this.updatePlanes(dt);
       this.updateBoats(dt);
       this.updateHelis(dt);
@@ -1093,6 +1600,7 @@ const Game = {
         this.player.group.visible = !this.player.car && !this.player.boat && !this.player.heli && this.camMode !== 1;
       }
       this.updateCrosshair();
+      this.rpgAimAssist(dt);
     } else if (this.state === 'playing' && this.player.deadState) {
       this.deadStateLoop(dt);
       this.particlesUpdate(dt);
